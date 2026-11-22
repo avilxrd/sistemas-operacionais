@@ -38,7 +38,7 @@ for politica in ['ESC_SIMPLES', 'ESC_RR', 'ESC_PRIORIDADE']:
                 header = projeto/'include/processo.h'
                 header.write_text(header.read_text().replace('#define QUANTUM 3', f'#define QUANTUM {quantum}')
                                   .replace('#define ESCALONADOR ESC_PRIORIDADE', f'#define ESCALONADOR {politica}'))
-                ponte = projeto/'src/ponte.asm'
+                ponte = projeto/'src/arch/mancha/ponte.asm'
                 ponte.write_text(ponte.read_text() + '\n' + '\n'.join('.pub '+n for n in ['relogio_le_byte_baixo', '_f_relogio_contador', '_f_tempo_soma', '_g_tempo_total', '_g_ultimo_contador']))
                 if caso == 'protecao':
                     ponte.write_text(ponte.read_text() + '\n_f_tenta_halt:\n halt\n ret\n_f_syscall_invalida:\n ld r0, 99\n trap 7\n ret\n_f_trap_livre:\n trap 11\n ret\n')
@@ -46,7 +46,7 @@ for politica in ['ESC_SIMPLES', 'ESC_RR', 'ESC_PRIORIDADE']:
                 mob = projeto/'teste.mob'
                 comando([mancha/'compilador_c/bin/mcc', '-I'+str(projeto/'include'), projeto/'src/sistema.c', '-o', asm])
                 comando([mancha/'simulador_completo/bin/montador', mancha/'bios_mancha/src/bios.asm',
-                         projeto/'src/ponte.asm', asm, '-o', mob])
+                         projeto/'src/arch/mancha/ponte.asm', asm, '-o', mob])
                 r = subprocess.run([str(executa), str(mob), '200000' if caso == 'leitura' else '-1'],
                                    text=True, capture_output=True)
                 (saida/(nome+'.txt')).write_text(r.stdout+'\n'+r.stderr)
