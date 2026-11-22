@@ -1,10 +1,6 @@
 #include "metricas.h"
 #include "processo.h"
 
-/* Pontes internas (executadas em modo supervisor). */
-void console_escreve(int caractere);
-void console_inteiro(int valor);
-
 /* Variaveis globais. O historico nao e apagado quando uma vaga e reutilizada. */
 int total_criados;
 int total_preemps;
@@ -17,13 +13,11 @@ int voltas_pendentes;
 int sistema_ocioso;
 int metricas_finalizadas;
 
-
 void tempo_zera(struct Tempo *tempo)
 {
     tempo->blocos   = 0;
     tempo->unidades = 0;
 }
-
 
 void tempo_soma(struct Tempo *tempo, int incremento)
 {
@@ -37,13 +31,11 @@ void tempo_soma(struct Tempo *tempo, int incremento)
     }
 }
 
-
 void tempo_copia(struct Tempo *destino, struct Tempo *origem)
 {
     destino->blocos   = origem->blocos;
     destino->unidades = origem->unidades;
 }
-
 
 void tempo_diferenca(struct Tempo *resultado, struct Tempo *fim, struct Tempo *inicio)
 {
@@ -57,13 +49,11 @@ void tempo_diferenca(struct Tempo *resultado, struct Tempo *fim, struct Tempo *i
     }
 }
 
-
 void tempo_acumula(struct Tempo *destino, struct Tempo *valor)
 {
     destino->blocos += valor->blocos;
     tempo_soma(destino, valor->unidades);
 }
-
 
 void tempo_media(struct Tempo *resultado, struct Tempo *total, int quantidade)
 {
@@ -118,7 +108,6 @@ void tempo_media(struct Tempo *resultado, struct Tempo *total, int quantidade)
     }
 }
 
-
 void atualiza_tempo(int numero)
 {
     int contador;
@@ -158,7 +147,6 @@ void atualiza_tempo(int numero)
     }
 }
 
-
 void inicializa_metricas(void)
 {
     total_criados = 0;
@@ -178,7 +166,6 @@ void inicializa_metricas(void)
     relogio_inicia(PERIODO_RELOGIO);
     ultimo_contador = relogio_contador();
 }
-
 
 int registra_criacao(int pid)
 {
@@ -212,13 +199,11 @@ int registra_criacao(int pid)
     return registro;
 }
 
-
 void registra_preempcao(int registro)
 {
     total_preemps++;
     historico[registro].preemps++;
 }
-
 
 void contabiliza_estado(int registro)
 {
@@ -234,7 +219,6 @@ void contabiliza_estado(int registro)
     }
     tempo_copia(&historico[registro].inicio_estado, &tempo_total);
 }
-
 
 void registra_estado(int registro, int novo_estado)
 {
@@ -281,7 +265,6 @@ void registra_estado(int registro, int novo_estado)
     historico[registro].estado = novo_estado;
 }
 
-
 void registra_interrupcao(int numero)
 {
     atualiza_tempo(numero);
@@ -291,13 +274,11 @@ void registra_interrupcao(int numero)
     }
 }
 
-
 void registra_ociosidade(int ocioso)
 {
     atualiza_tempo(-1);
     sistema_ocioso = ocioso;
 }
-
 
 void finaliza_metricas(void)
 {
@@ -311,118 +292,5 @@ void finaliza_metricas(void)
     for (int i=0; i<total_criados; i++)
     {
         contabiliza_estado(i);
-    }
-}
-
-
-void metricas_texto(char *texto)
-{
-    while (*texto != 0)
-    {
-        console_escreve(*texto);
-        texto++;
-    }
-}
-
-
-void tempo_imprime(struct Tempo *tempo)
-{
-    
-    if (tempo->blocos == 0)
-    {
-        console_inteiro(tempo->unidades);
-        return;
-    }
-
-    console_inteiro(tempo->blocos);
-
-    if (tempo->unidades < 1000)
-    {
-        console_escreve('0');
-    }
-
-    if (tempo->unidades < 100)
-    {
-        console_escreve('0');
-    }
-
-    if (tempo->unidades < 10)
-    {
-        console_escreve('0');
-    }
-
-    console_inteiro(tempo->unidades);
-}
-
-
-void imprime_metricas(void)
-{
-    struct Tempo media;
-
-    finaliza_metricas();
-    metricas_texto("\nMetricas (tempos em instrucoes):");
-    metricas_texto("\nProcessos criados: ");
-    console_inteiro(total_criados);
-    metricas_texto(" | preempcoes: ");
-    console_inteiro(total_preemps);
-    metricas_texto("\nTempo total: ");
-    tempo_imprime(&tempo_total);
-    metricas_texto(" | ocioso: ");
-    tempo_imprime(&tempo_ocioso);
-
-    metricas_texto("\nInterrupcoes [tipo:quantidade]:");
-    for (int i=0; i<16; i++)
-    {
-        if (i == 8)
-        {
-            metricas_texto("\n");
-        }
-        console_escreve(' ');
-        console_inteiro(i);
-        console_escreve(':');
-        console_inteiro(interrupcoes[i]);
-    }
-
-    metricas_texto("\nPor processo (P=pronto E=executando B=bloqueado):\n");
-    for (int i=0; i<total_criados; i++)
-    {
-        metricas_texto("PID ");
-        console_inteiro(historico[i].pid);
-        if (historico[i].estado == LIVRE)
-        {
-            metricas_texto(" encerrado | retorno: ");
-            tempo_imprime(&historico[i].retorno);
-        }
-        else
-        {
-            metricas_texto(" ativo | retorno: pendente");
-        }
-        metricas_texto(" | preempcoes: ");
-        console_inteiro(historico[i].preemps);
-        metricas_texto("\n  Entradas P/E/B: ");
-        console_inteiro(historico[i].entradas[PRONTO]);
-        console_escreve('/');
-        console_inteiro(historico[i].entradas[EXECUTANDO]);
-        console_escreve('/');
-        console_inteiro(historico[i].entradas[BLOQUEADO]);
-        metricas_texto(" | tempos P/E/B: ");
-        tempo_imprime(&historico[i].tempos[PRONTO]);
-        console_escreve('/');
-        tempo_imprime(&historico[i].tempos[EXECUTANDO]);
-        console_escreve('/');
-        tempo_imprime(&historico[i].tempos[BLOQUEADO]);
-        metricas_texto("\n  Resposta media: ");
-        if (historico[i].respostas == 0)
-        {
-            metricas_texto("n/a");
-        }
-        else
-        {
-            tempo_media(&media, &historico[i].resposta_total, historico[i].respostas);
-            tempo_imprime(&media);
-        }
-        metricas_texto(" | respostas concluidas: ");
-        console_inteiro(historico[i].respostas);
-        console_escreve(10);
     }
 }

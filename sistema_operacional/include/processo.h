@@ -31,11 +31,6 @@
 #define BLOQ_PROCESSO 1
 #define BLOQ_LEITURA  2
 
-/* Escalonador */
-#define ESC_RR         0
-#define ESC_PRIORIDADE 1
-#define ESC_SIMPLES    2
-
 #ifndef ESCALONADOR
 #define ESCALONADOR ESC_PRIORIDADE
 #endif
@@ -56,18 +51,6 @@ struct Processo
  * Rejeita endereco zero; os demais devem apontar para uma funcao de usuario. */
 int cria_processo(int endereco_inicio);
 
-/* Copia 16 palavras do quadro da interrupcao para o processo atual.
- * Nao faz nada se processo_atual == -1. Quadro deve apontar para 16 palavras validas. */
-void salva_contexto(int *quadro);
-
-/* Copia o contexto do processo para o quadro da interrupcao.
- * Nao faz nada sem processo atual. */
-void restaura_contexto(int *quadro);
-
-/* Mantem o atual enquanto executavel. Escolhe pela politica configurada
- * quando houver bloqueio, morte ou fim do quantum. Nao copia contextos. */
-void so_escalona(void);
-
 /* Libera a entrada do PID e torna PRONTOS os processos que esperavam por ele.
  * PID 0 significa o proprio processo atual. Retorna 0 para sucesso e -1 para erro.
  * A escolha do proximo processo fica com o chamador. Nao altera processo_atual. */
@@ -79,21 +62,20 @@ int mata_processo(int pid);
  * Ciclos ainda nao sao detectados. */
 int espera_processo(int pid);
 
+/* Copia 16 palavras do quadro da interrupcao para o processo atual.
+ * Nao faz nada se processo_atual == -1. Quadro deve apontar para 16 palavras validas. */
+void salva_contexto(int *quadro);
+
+/* Copia o contexto do processo para o quadro da interrupcao.
+ * Nao faz nada sem processo atual. */
+void restaura_contexto(int *quadro);
+
+/* Modifica o estado de um processo. */
+void muda_estado(int index, int novo_estado);
+
 /* Torna um processo pronto e adiciona ele à fila de prontos. 
  * Verifica se ele já está na fila para evitar duplicados.
  * O index que e inserido na fila, nao o PID. */
 void torna_pronto(int index);
-
-/* Remove do um processo da fila de prontos.
- * Procura pelo index na fila. Desloca os elementos apos remocao.
- * Decrementa a quantidade de elementos da fila. */
-void remove_fila(int index);
-
-/* Atualiza a prioridade de um processo. Recebe o
- * index do processo na tabela de processos. */
-void atualiza_prioridade(int index);
-
-/* Modifica o estado de um processo. */
-void muda_estado(int index, int novo_estado);
 
 #endif

@@ -1,0 +1,60 @@
+#include "kernel.h"
+
+/* Entrega caracteres aos processos bloqueados por leitura. Grava o
+ * caractere no r0 salvo e torna o leitor PRONTO. */
+void trata_pendencias(void)
+{
+    for (int i=0; i<MAX_PROCESSOS; i++)
+    {
+        if (tabela_processos[i].estado == BLOQUEADO &&
+            tabela_processos[i].motivo_bloqueio == BLOQ_LEITURA)
+        {
+            if (console_disponivel() == 0)
+            {
+                return;
+            }
+
+            tabela_processos[i].contexto[0] = console_le();
+            tabela_processos[i].motivo_bloqueio = BLOQ_NENHUM;
+            torna_pronto(i);
+        }
+    }
+}
+
+/* Trata o quantum e as operacoes pendentes antes de escolher o proximo. */
+int trata_relogio(int *quadro)
+{
+    registra_interrupcao(10);
+
+    salva_contexto(quadro);
+
+    trata_pendencias();
+
+    if (processo_atual != -1)
+    {
+        if (tabela_processos[processo_atual].estado == EXECUTANDO &&
+            ESCALONADOR != ESC_SIMPLES)
+        {
+            quantum_restante--;
+
+            if (quantum_restante == 0)
+            {
+                registra_preempcao(tabela_processos[processo_atual].registro_metricas);
+                atualiza_prioridade(processo_atual);
+                torna_pronto(processo_atual);
+                processo_atual = -1;
+            }
+        }
+    }
+
+    so_escalona();
+
+    if (processo_atual == -1)
+    {
+        return 1;
+    }
+
+    restaura_contexto(quadro);
+
+    return 0;
+}

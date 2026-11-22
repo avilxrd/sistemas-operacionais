@@ -33,11 +33,6 @@ void tempo_copia(struct Tempo *destino, struct Tempo *origem);
 void tempo_diferenca(struct Tempo *resultado, struct Tempo *fim, struct Tempo *inicio);
 void tempo_acumula(struct Tempo *destino, struct Tempo *valor);
 void tempo_media(struct Tempo *resultado, struct Tempo *total, int quantidade);
-void tempo_imprime(struct Tempo *tempo);
-
-/* Pontes internas. Exigem supervisor e interrupcoes desabilitadas. */
-int relogio_contador(void);
-void relogio_inicia(int periodo);
 
 /* Inicializa as metricas e inicia o relogio. */
 void inicializa_metricas(void);
@@ -56,6 +51,6 @@ void registra_ociosidade(int ocioso);
 
 /* Fecha os intervalos antes de imprimir. A impressao nao entra nos tempos. */
 void finaliza_metricas(void);
-void imprime_metricas(void);
+
 
 #endif
