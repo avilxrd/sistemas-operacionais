@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := all
-# Caminho da base fornecida; pode ser sobrescrito com make MANCHA=/outro/caminho.
-MANCHA ?= $(HOME)/mancha_so
+
+MANCHA ?= $(HOME)/Documentos/mancha
 MCC = $(MANCHA)/compilador_c/bin/mcc
 MONTADOR = $(MANCHA)/simulador_completo/bin/montador
 SIMULADOR = $(MANCHA)/simulador_completo/bin/simulador
@@ -18,14 +18,34 @@ all: build/meu_so.mob
 build:
 	mkdir -p build
 
-# O mcc compila sistema.c; todos os fontes incluidos precisam ser dependencias.
-build/kernel.asm: src/sistema.c src/kernel.c src/processo.c programas/init.c include/processo.h include/init.h include/syscall.h src/metricas.c include/metricas.h $(MCC) | build
-	$(MCC) -Iinclude src/sistema.c -o $@
+# O mcc compila sistema.c 
+# Todos os fontes incluídos precisam ser dependências.
+build/kernel.asm: src/sistema.c \
+	src/kernel/init.c \
+	src/kernel/syscall.c \
+	src/kernel/relogio.c \
+	src/kernel/excecao.c \
+	src/processos/processo.c \
+	src/processos/escalonador.c \
+	src/metricas/metricas.c \
+	src/metricas/relatorio.c \
+	programas/init.c \
+	include/init.h \
+	include/syscall.h \
+	include/processo.h \
+	include/escalonador.h \
+	include/metricas.h \
+	include/kernel.h \
+	include/mancha.h \
+	include/relatorio.h \
+	$(MCC) | build
+	$(MCC) -I include src/sistema.c -o $@
 
-# Montagem conjunta resolve simbolos entre BIOS, ponte e codigo gerado.
-build/meu_so.mob: build/kernel.asm src/ponte.asm $(BIOS) $(MONTADOR)
-	$(MONTADOR) $(BIOS) src/ponte.asm build/kernel.asm -o $@
+build/meu_so.mob: build/kernel.asm \
+	src/arch/mancha/ponte.asm \
+	$(BIOS) \
+	$(MONTADOR)
+	$(MONTADOR) $(BIOS) src/arch/mancha/ponte.asm build/kernel.asm -o $@
 
-# Garante a compilacao antes de abrir a interface interativa.
 run: all
 	$(SIMULADOR) build/meu_so.mob
