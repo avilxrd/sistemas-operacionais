@@ -19,6 +19,9 @@
 #define CTX_SP 6 
 #define CTX_IP 7 
 #define CTX_SR 8 
+#define CTX_PT 12 // Posição de s4 no quadro de contexto.
+
+#define MAX_PAGINAS_CODIGO 128
 
 /* Estados possiveis do processo. */
 #define LIVRE      0 
@@ -44,6 +47,11 @@ struct Processo
     int motivo_bloqueio;   // Motivo pelo qual o processo foi bloqueado.
     int prioridade;        // 0 - 1000.
     int registro_metricas; // Indice permanente no historico.
+    int programa_id;       // ID no catálogo.
+    int paginas_codigo;    // Quantidade de páginas de código.
+    int tabela_paginas;    // Endereço físico da tabela de páginas.
+    int quadros_codigo;    // Quadros alocados para o código.
+    int quadro_dados;      // Quadro fixo de dados e pilha.
 };
 
 /* Prepara contexto e pilha e marca PRONTO. Recebe o endereco inicial.

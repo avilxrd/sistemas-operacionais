@@ -1,0 +1,20 @@
+{
+  "workbench.colorTheme": "Default Dark Modern",
+  "editor.bracketPairColorization.enabled": false,
+  "editor.guides.bracketPairs": false,
+  "editor.matchBrackets": "never",
+  "editor.guides.indentation": false,
+  "editor.guides.highlightActiveIndentation": false,
+  "workbench.colorCustomizations": {
+    "[Default Dark Modern]": {
+      "editor.background": "#151515",
+      "editor.foreground": "#D4D4D4",
+      "editorLineNumber.foreground": "#626262",
+      "editorLineNumber.activeForeground": "#B0B0B0",
+      "editor.selectionBackground": "#343434",
+      "editorCursor.foreground": "#E6E6E6",
+      "editorIndentGuide.background1": "#292929",
+      "editorIndentGuide.activeBackground1": "#414141"
+    }
+  }
+}

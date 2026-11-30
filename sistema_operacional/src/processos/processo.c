@@ -11,6 +11,11 @@ int proximo_pid;    // Sequencia de PIDs.
 
 int pilhas[MAX_PROCESSOS][TAMANHO_PILHA]; // Cada entrada da tabela possui uma pilha exclusiva.
 
+/* Essa matriz reserva uma tabela de 256 entradas para cada processo. 
+ * Cada entrade é um int de 16 bits (cada tabela ocupa 512 bytes).
+ * Fica dentro da memória do Kernel. */
+int tabelas_paginas[MAX_PROCESSOS][256];
+
 void muda_estado(int index, int novo_estado)
 {
     registra_estado(tabela_processos[index].registro_metricas, novo_estado);
@@ -57,6 +62,22 @@ int cria_processo(int endereco_inicio)
                 tabela_processos[i].contexto[j] = 0;
             }
 
+            /* Novas inicializações para a parte 3. */
+            tabela_processos[i].programa_id = -1;
+            tabela_processos[i].paginas_codigo = 0;
+            tabela_processos[i].tabelas_paginas = (int) &tabelas_paginas[i][0];
+            tabela_processos[i].quadro_dados = -1;
+
+            for (int j=0; j<MAX_PAGINAS_CODIGO; j++)
+            {
+                tabela_processos[i].quadro_codigo[j] = -1;
+            }
+
+            for (int j=0; j< 256; j++)
+            {
+                tabelas_paginas[i][j] = 0;
+            }
+            
             tabela_processos[i].contexto[CTX_SP] = (int) &pilhas[i][TAMANHO_PILHA];
             tabela_processos[i].contexto[CTX_IP] = endereco_inicio;
 

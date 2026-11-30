@@ -4,7 +4,7 @@
 #define TESTE_A 1
 #define TESTE_B 2
 
-struct PROGRAMA
+struct Programa
 {
     int id;
     int face;
