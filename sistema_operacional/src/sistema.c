@@ -7,3 +7,5 @@
 #include "kernel/syscall.c"
 #include "kernel/relogio.c"
 #include "kernel/excecao.c"
+#include "memoria/quadros.c"
+#include "processos/catalogo.c"

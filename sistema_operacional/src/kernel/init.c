@@ -1,4 +1,5 @@
 #include "kernel.h"
+#include "quadros.h"
 
 int pid_init;
 
@@ -23,6 +24,8 @@ int kernel_inicio(void)
         tabela_processos[i].pid    = 0;
         tabela_processos[i].estado = LIVRE;
     }
+
+    quadros_inicializa(64);
 
     inicializa_metricas();
 
