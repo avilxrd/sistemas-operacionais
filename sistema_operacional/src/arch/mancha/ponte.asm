@@ -403,3 +403,19 @@ entrada_irq_15:
         st      r0, (sp)
         ld      r0, 0
         jmp     retorno_kernel
+
+; Recebe face, trilha, setor, endereço destino pela pilha C.
+; Coloca os valores nos registradores esperados pela BIOS e lê o setor.
+_f_disco_le_setor:
+        push    bp
+        ld      bp, sp
+
+        ld      r0, (bp+4)
+        ld      r1, (bp+6)
+        ld      r2, (bp+8)
+        ld      r3, (bp+10)
+        call    bios_disco_le_setor
+
+        ld      sp, bp
+        pop     bp
+        ret

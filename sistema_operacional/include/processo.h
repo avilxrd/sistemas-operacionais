@@ -40,18 +40,18 @@
 
 struct Processo
 {
-    int pid;               // Id do processo.             
-    int estado;            // Estado do processo.          
-    int contexto[16];      // Copia dos registradores do processo.    
-    int pid_esperado;      // PID alvo quando BLOQ_PROCESSO.    
-    int motivo_bloqueio;   // Motivo pelo qual o processo foi bloqueado.
-    int prioridade;        // 0 - 1000.
-    int registro_metricas; // Indice permanente no historico.
-    int programa_id;       // ID no catálogo.
-    int paginas_codigo;    // Quantidade de páginas de código.
-    int tabela_paginas;    // Endereço físico da tabela de páginas.
-    int quadros_codigo;    // Quadros alocados para o código.
-    int quadro_dados;      // Quadro fixo de dados e pilha.
+    int pid;                                // Id do processo.             
+    int estado;                             // Estado do processo.          
+    int contexto[16];                       // Copia dos registradores do processo.    
+    int pid_esperado;                       // PID alvo quando BLOQ_PROCESSO.    
+    int motivo_bloqueio;                    // Motivo pelo qual o processo foi bloqueado.
+    int prioridade;                         // 0 - 1000.
+    int registro_metricas;                  // Indice permanente no historico.
+    int programa_id;                        // ID no catálogo.
+    int paginas_codigo;                     // Quantidade de páginas de código.
+    int tabela_paginas;                     // Endereço físico da tabela de páginas.
+    int quadros_codigo[MAX_PAGINAS_CODIGO]; // Quadros alocados para o código.
+    int quadro_dados;                       // Quadro fixo de dados e pilha.
 };
 
 /* Prepara contexto e pilha e marca PRONTO. Recebe o endereco inicial.
