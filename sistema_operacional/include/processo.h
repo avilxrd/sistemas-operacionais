@@ -59,6 +59,13 @@ struct Processo
  * Rejeita endereco zero; os demais devem apontar para uma funcao de usuario. */
 int cria_processo(int endereco_inicio);
 
+/* Libera quadros e limpa as entradas paginadas do processo. */
+void libera_recursos_paginados(int index);
+
+/* Cria um processo paginado a partir do ID do catálogo. 
+ * Retorna o índice na tabela ou -1 se falhar. */
+int cria_processo_programa(int programa_id);
+
 /* Libera a entrada do PID e torna PRONTOS os processos que esperavam por ele.
  * PID 0 significa o proprio processo atual. Retorna 0 para sucesso e -1 para erro.
  * A escolha do proximo processo fica com o chamador. Nao altera processo_atual. */

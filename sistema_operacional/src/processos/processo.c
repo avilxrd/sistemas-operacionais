@@ -1,6 +1,7 @@
 /* Gerenciamento de processos. 
  * Chamadas feitas pelo kernel em modo supervisor.
  * Os handlers atuais mantem interrupcoes externas desabilitadas durante as alteracoes. */
+#include "programa.h"
 #include "processo.h"
 #include "escalonador.h"
 
@@ -30,6 +31,183 @@ void torna_pronto(int index)
     }
 
     muda_estado(index, PRONTO);
+}
+
+/* Zera os metadados e as entradas da tabela de páginas de um processo. */
+void inicializa_recursos_paginados(int index)
+{
+    tabela_processos[index].programa_id    = -1;
+    tabela_processos[index].paginas_codigo =  0;
+    tabela_processos[index].tabela_paginas = (int) &tabelas_paginas[index][0];
+    tabela_processos[index].quadro_dados = -1;
+
+    for (int j=0; j<MAX_PAGINAS_CODIGO; j++)
+    {
+        tabela_processos[index].quadros_codigo[j] = -1;
+    }
+
+    for (int j=0; j<256; j++)
+    {
+        tabelas_paginas[index][j] = 0;
+    }
+}
+
+/* Zera uma página física para que o processo não receba dados antigos. */
+void zera_quadro_fisico(int quadro)
+{
+    int *memoria;
+    memoria = (int*) (quadro * 512);
+
+    for (int j=0; j<256; j++)
+    {
+        memoria[j] = 0;
+    }
+}
+
+/* Aloca e carrega todas as páginas de código e a página fixa de dados/pilha.
+ * Retorna 0 se todas forem preparadas ou -1 se faltar algum quadro. */
+int prepara_memoria_paginada(int index, struct Programa *programa)
+{
+    int quadro;
+
+    for (int pagina = 0; pagina < programa->paginas_codigo; pagina++)
+    {
+        quadro = quadro_aloca();
+
+        if (quadro == -1)
+        {
+            return -1;
+        }
+
+        tabela_processos[index].quadros_codigo[pagina] = quadro;
+
+        disco_le_setor(
+            programa->face,
+            programa->trilha,
+            programa->setor_inicial + pagina,
+            quadro * 512
+        );
+
+        tabelas_paginas[index][pagina] = 0x4000 | quadro;
+    }
+
+    quadro = quadro_aloca();
+
+    if (quadro == -1)
+    {
+        return -1;
+    }
+
+    tabela_processos[index].quadro_dados = quadro;
+    zera_quadro_fisico(quadro);
+
+    tabelas_paginas[index][128] = -16384 | quadro;
+
+    return 0;
+}
+
+/* Monta o contexto inicial: IP virtual zero, pilha no fim da página de
+ * dados, modo usuário paginado e s4 apontando para a tabela do processo. */
+void configura_contexto_paginado(int index)
+{
+    for (int j=0; j<16; j++)
+    {
+        tabela_processos[index].contexto[j] = 0;
+    }
+
+    tabela_processos[index].contexto[CTX_IP] = 0;
+    tabela_processos[index].contexto[CTX_SP] = 512;
+    tabela_processos[index].contexto[CTX_SR] = 0x4000;
+    tabela_processos[index].contexto[CTX_PT] = tabela_processos[index].tabela_paginas;
+}
+
+/* Devolve os quadros pertencentes ao processo e marca suas páginas como
+ * ausentes. A tabela em si é uma área estática do kernel e não é liberada. */
+void libera_recursos_paginados(int index)
+{
+    int quadro;
+
+    for (int j=0; j<MAX_PAGINAS_CODIGO; j++)
+    {
+        quadro = tabela_processos[index].quadros_codigo[j];
+
+        if (quadro >= 0)
+        {
+            quadro_libera(quadro);
+            tabela_processos[index].quadros_codigo[j] = -1;
+        }
+    }
+
+    quadro = tabela_processos[index].quadro_dados;
+
+    if (quadro >= 0)
+    {
+        quadro_libera(quadro);
+        tabela_processos[index].quadro_dados = -1;
+    }
+
+    for (int j=0; j<256; j++)
+    {
+        tabelas_paginas[index][j] = 0;
+    }
+    
+    tabela_processos[index].programa_id    = -1;
+    tabela_processos[index].paginas_codigo = 0;
+}
+
+/* Cria um processo a partir do catálogo e só deixa pronto depois de
+ * preparar código, dados, tabela de páginas e contexto. */
+int cria_processo_programa(int programa_id)
+{
+    int registro;
+    struct Programa programa; 
+
+    if (programa_busca(programa_id, &programa) != 0)
+    {
+        return -1;
+    }
+
+    if (programa.paginas_codigo <= 0 || programa.paginas_codigo > MAX_PAGINAS_CODIGO)
+    {
+        return -1;
+    }
+
+    for (int index=0; index<MAX_PROCESSOS; index++)
+    {
+        if (tabela_processos[index].estado == LIVRE)
+        {
+            inicializa_recursos_paginados(index);
+
+            if (prepara_memoria_paginada(index, &programa) != 0)
+            {
+                libera_recursos_paginados(index);
+                return -1;
+            }
+
+            registro = registra_criacao(proximo_pid);
+            if (registro == -1)
+            {
+                libera_recursos_paginados(index);
+                return -1;
+            }
+
+            tabela_processos[index].registro_metricas = registro;
+            tabela_processos[index].pid               = proximo_pid;
+            proximo_pid++;
+
+            tabela_processos[index].programa_id       = programa_id;
+            tabela_processos[index].pid_esperado      = 0;
+            tabela_processos[index].motivo_bloqueio   = BLOQ_NENHUM;
+            tabela_processos[index].prioridade        = 500;
+
+            configura_contexto_paginado(index);
+            torna_pronto(index);
+
+            return index;
+        }
+    }
+
+    return -1;
 }
 
 /* So fica PRONTO depois que todos os dados foram preparados. */
@@ -142,6 +320,7 @@ int mata_processo(int pid)
             tabela_processos[i].pid == pid)
         {
             remove_fila(i);
+            libera_recursos_paginados(i);
             muda_estado(i, LIVRE);
             tabela_processos[i].pid_esperado = 0;
             tabela_processos[i].motivo_bloqueio = BLOQ_NENHUM;
