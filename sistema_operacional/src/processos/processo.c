@@ -7,6 +7,7 @@
 #include "quadros.h"
 #include "mancha.h"
 #include "metricas.h"
+#include "swap.h"
 
 /* Variaveis globais */
 struct Processo tabela_processos[MAX_PROCESSOS];
@@ -34,6 +35,8 @@ void torna_pronto(int index)
 /* Prepara os metadados antes de alocar os quadros do processo. */
 void inicializa_recursos_paginados(int index)
 {
+    swap_inicializa_processo(index);
+    
     tabela_processos[index].programa_id    = -1;
     tabela_processos[index].paginas_codigo =  0;
     tabela_processos[index].tabela_paginas =  0;
@@ -89,6 +92,11 @@ int prepara_memoria_paginada(int index, struct Programa *programa)
     tabela_processos[index].quadro_dados = quadro;
     zera_quadro_fisico(quadro);
 
+    if (quadro_registra_pagina(quadro, index, 128) != 0)
+    {
+        return -1;
+    }
+
     /* Dados/pilha com leitura e escrita. */
     entradas[128] = -16384 | quadro;
 
@@ -142,6 +150,12 @@ int carrega_pagina_codigo(int index, int pagina)
         programa.setor_inicial + pagina,
         quadro * 512
     );
+
+    if (quadro_registra_pagina(quadro, index, pagina) != 0)
+    {
+        quadro_libera(quadro);
+        return -1;
+    }
 
     entradas[pagina] = 0x4000 | quadro;
 
@@ -204,6 +218,7 @@ void libera_recursos_paginados(int index)
     tabela_processos[index].tabela_paginas = 0;
     tabela_processos[index].quadro_tabela  = -1;
     tabela_processos[index].quadro_dados   = -1;
+    swap_inicializa_processo(index);
 }
 
 /* Cria um processo a partir do catálogo e só deixa pronto depois de

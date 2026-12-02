@@ -1,4 +1,5 @@
 #include "quadros.h"
+#include "processo.h"
 
 #define TOTAL_QUADROS    2048
 #define BITS_POR_PALAVRA 16
@@ -11,6 +12,9 @@
 int quadros_bitmap[PALAVRAS_BITMAP];
 int quadros_primeiro_livre;
 int quadros_cursor;
+
+int quadro_dono_processo[TOTAL_QUADROS];
+int quadro_indice_pte[TOTAL_QUADROS];
 
 int quadros_ocupado(int quadro)
 {
@@ -43,6 +47,8 @@ void quadros_inicializa(int primeiro_livre)
 {
     for (int i=0; i<PALAVRAS_BITMAP; i++)
     {
+        quadro_dono_processo[i] = -1;
+        quadro_indice_pte[i] = -1;
         quadros_bitmap[i] = 0;
     }
 
@@ -100,7 +106,9 @@ int quadro_aloca(void)
             if (!quadros_ocupado(quadro))
             {
                 quadros_marca(quadro);
-                
+                quadro_dono_processo[quadro] = -1;
+                quadro_indice_pte[quadro] = -1;
+
                 if (quadro+1 >= QUADRO_INICIO_PILHAS)
                 {
                     quadros_cursor = quadros_primeiro_livre;
@@ -131,6 +139,9 @@ int quadro_libera(int quadro)
 
     quadros_desmarca(quadro);
 
+    quadro_dono_processo[quadro] = -1;
+    quadro_indice_pte[quadro] = -1;
+
     if (quadro < quadros_cursor)
     {
         quadros_cursor = quadro;
@@ -139,3 +150,36 @@ int quadro_libera(int quadro)
     return 0;
 }
 
+int quadro_registra_pagina(int quadro, int processo, int pte)
+{
+    if (quadro < 0   || quadro < TOTAL_QUADROS   || 
+        processo < 0 || processo > MAX_PROCESSOS || 
+        pte < 0      || pte > 256 || !quadros_ocupado(quadro))
+    {
+        return -1;
+    }
+
+    quadro_dono_processo[quadro] = processo;
+    quadro_indice_pte[quadro] = pte;
+    return 0;
+}
+
+int quadro_processo(int quadro)
+{
+    if (quadro < 0 || quadro >= TOTAL_QUADROS)
+    {
+        return -1;
+    }
+
+    return quadro_dono_processo[quadro];
+}
+
+int quadro_pte(int quadro)
+{
+    if (quadro < 0 || quadro >= TOTAL_QUADROS)
+    {
+        return -1;
+    }
+
+    return quadro_indice_pte[quadro];
+}

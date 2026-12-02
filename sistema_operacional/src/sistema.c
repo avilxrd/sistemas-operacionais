@@ -1,6 +1,7 @@
 #include "metricas/metricas.c"
 #include "metricas/relatorio.c"
 #include "processos/processo.c"
+#include "memoria/swap.c"
 #include "processos/escalonador.c"
 #include "../programas/init.c"
 #include "kernel/init.c"

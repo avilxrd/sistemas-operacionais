@@ -419,3 +419,19 @@ _f_disco_le_setor:
         ld      sp, bp
         pop     bp
         ret
+
+; Recebe face, trilha, setor e endereço físico fonte pela pilha C.
+; Encaminha os argumentos à BIOS, que escreve um setor do disco 0.
+_f_disco_escreve_setor:
+        push    bp
+        ld      bp, sp
+
+        ld      r0, (bp+4)
+        ld      r1, (bp+6)
+        ld      r2, (bp+8)
+        ld      r3, (bp+10)
+        call    bios_disco_escreve_setor
+
+        ld      sp, bp
+        pop     bp
+        ret

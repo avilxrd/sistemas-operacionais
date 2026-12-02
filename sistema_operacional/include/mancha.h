@@ -17,4 +17,8 @@ int  relogio_contador(void);
  * Os argumentos são face, trilha, setor e endereço físico destino. */
 void disco_le_setor(int face, int trilha, int setor, int destino);
 
+
+/* Escreve um setor do disco 0, a partir de um endereço físico baixo. */
+void disco_escreve_setor(int face, int trilha, int setor, int origem);
+
 #endif

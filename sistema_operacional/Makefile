@@ -56,6 +56,7 @@ build/kernel.asm: src/sistema.c \
 	src/metricas/metricas.c \
 	src/metricas/relatorio.c \
 	src/memoria/quadros.c \
+	src/memoria/swap.c \
 	programas/init.c \
 	include/init.h \
 	include/syscall.h \
@@ -67,6 +68,7 @@ build/kernel.asm: src/sistema.c \
 	include/relatorio.h \
 	include/quadros.h \
 	include/programa.h \
+	include/swap.h \
 	$(MCC) | build
 	$(MCC) -I include src/sistema.c -o $@
 

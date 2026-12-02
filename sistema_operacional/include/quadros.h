@@ -11,4 +11,13 @@ int quadro_aloca(void);
 /* Devolve um quadro previamente alocado. Retorna 0 ou -1. */
 int quadro_libera(int quadro);
 
+/* Registra a página virtual dona do quadro. Retorna 0 ou -1. */
+int quadro_registra_pagina(int quadro, int processo, int pte);
+
+/* Consulta o processo dono; retorna -1 se o quadro não tiver uma página registrada. */
+int quadro_processo(int quadro);
+
+/* Consulta o índice PTE associado; retorna -1 se não houver registro. */
+int quadro_pte(int quadro);
+
 #endif
