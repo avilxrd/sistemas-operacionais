@@ -1,3 +1,4 @@
+#include "syscall.h"
 #include "kernel.h"
 
 /* Recebe o quadro salvo pela CPU no trap 7, com um processo atual valido.
@@ -35,8 +36,9 @@ int trata_syscall(int *quadro)
     // * SYSCALL 2 ||| SO_CRIA_PROC
     if (chamada == SO_CRIA_PROC)
     {
-        novo_idx = cria_processo(argumento);
-        
+        // novo_idx = cria_processo(argumento);
+        novo_idx = cria_processo_programa(argumento);
+
         if (novo_idx != -1)
         {
             /* Devolve PID e nao o index */

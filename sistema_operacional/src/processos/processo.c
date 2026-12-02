@@ -4,6 +4,8 @@
 #include "programa.h"
 #include "processo.h"
 #include "escalonador.h"
+#include "quadros.h"
+#include "mancha.h"
 
 /* Variaveis globais */
 struct Processo tabela_processos[MAX_PROCESSOS];
@@ -11,11 +13,6 @@ int processo_atual; // Indice na tabela. -1 significa nenhuma execucao de usuari
 int proximo_pid;    // Sequencia de PIDs.
 
 int pilhas[MAX_PROCESSOS][TAMANHO_PILHA]; // Cada entrada da tabela possui uma pilha exclusiva.
-
-/* Essa matriz reserva uma tabela de 256 entradas para cada processo. 
- * Cada entrade é um int de 16 bits (cada tabela ocupa 512 bytes).
- * Fica dentro da memória do Kernel. */
-int tabelas_paginas[MAX_PROCESSOS][256];
 
 void muda_estado(int index, int novo_estado)
 {
@@ -33,23 +30,14 @@ void torna_pronto(int index)
     muda_estado(index, PRONTO);
 }
 
-/* Zera os metadados e as entradas da tabela de páginas de um processo. */
+/* Prepara os metadados antes de alocar os quadros do processo. */
 void inicializa_recursos_paginados(int index)
 {
     tabela_processos[index].programa_id    = -1;
     tabela_processos[index].paginas_codigo =  0;
-    tabela_processos[index].tabela_paginas = (int) &tabelas_paginas[index][0];
+    tabela_processos[index].tabela_paginas =  0;
+    tabela_processos[index].quadro_tabela  = -1;
     tabela_processos[index].quadro_dados = -1;
-
-    for (int j=0; j<MAX_PAGINAS_CODIGO; j++)
-    {
-        tabela_processos[index].quadros_codigo[j] = -1;
-    }
-
-    for (int j=0; j<256; j++)
-    {
-        tabelas_paginas[index][j] = 0;
-    }
 }
 
 /* Zera uma página física para que o processo não receba dados antigos. */
@@ -69,27 +57,26 @@ void zera_quadro_fisico(int quadro)
 int prepara_memoria_paginada(int index, struct Programa *programa)
 {
     int quadro;
+    int pagina;
+    int *entradas;
 
-    for (int pagina = 0; pagina < programa->paginas_codigo; pagina++)
+    quadro = quadro_aloca();
+
+    if (quadro == -1)
     {
-        quadro = quadro_aloca();
-
-        if (quadro == -1)
-        {
-            return -1;
-        }
-
-        tabela_processos[index].quadros_codigo[pagina] = quadro;
-
-        disco_le_setor(
-            programa->face,
-            programa->trilha,
-            programa->setor_inicial + pagina,
-            quadro * 512
-        );
-
-        tabelas_paginas[index][pagina] = 0x4000 | quadro;
+        return -1;
     }
+
+    tabela_processos[index].quadro_tabela = quadro;
+    tabela_processos[index].tabela_paginas = quadro * 512;
+    entradas = (int *) tabela_processos[index].tabela_paginas;
+
+    for (pagina = 0; pagina < 256; pagina++)
+    {
+        entradas[pagina] = 0;
+    }
+
+    tabela_processos[index].paginas_codigo = programa->paginas_codigo;
 
     quadro = quadro_aloca();
 
@@ -101,7 +88,61 @@ int prepara_memoria_paginada(int index, struct Programa *programa)
     tabela_processos[index].quadro_dados = quadro;
     zera_quadro_fisico(quadro);
 
-    tabelas_paginas[index][128] = -16384 | quadro;
+    /* Dados/pilha com leitura e escrita. */
+    entradas[128] = -16384 | quadro;
+
+    return 0;
+}
+
+/* Carrega uma página de código ausente do disco e a mapeia como somente
+ * leitura. Retorna 0 em sucesso ou -1 se a página/recursos forem inválidos. */
+int carrega_pagina_codigo(int index, int pagina)
+{
+    struct Programa programa;
+    int *entradas;
+    int quadro;
+
+    if (index < 0 || index >= MAX_PROCESSOS)
+    {
+        return -1;
+    }
+
+    if (tabela_processos[index].estado == LIVRE ||
+        pagina < 0 ||
+        pagina >= tabela_processos[index].paginas_codigo ||
+        pagina >= MAX_PAGINAS_CODIGO)
+    {
+        return -1;
+    }
+
+    entradas = (int *) tabela_processos[index].tabela_paginas;
+
+    /* Uma falta numa página já mapeada não é uma falta legítima de código. */
+    if (entradas[pagina] != 0)
+    {
+        return -1;
+    }
+
+    if (programa_busca(tabela_processos[index].programa_id, &programa) != 0)
+    {
+        return -1;
+    }
+
+    quadro = quadro_aloca();
+
+    if (quadro == -1)
+    {
+        return -1;
+    }
+
+    disco_le_setor(
+        programa.face,
+        programa.trilha,
+        programa.setor_inicial + pagina,
+        quadro * 512
+    );
+
+    entradas[pagina] = 0x4000 | quadro;
 
     return 0;
 }
@@ -121,38 +162,45 @@ void configura_contexto_paginado(int index)
     tabela_processos[index].contexto[CTX_PT] = tabela_processos[index].tabela_paginas;
 }
 
-/* Devolve os quadros pertencentes ao processo e marca suas páginas como
- * ausentes. A tabela em si é uma área estática do kernel e não é liberada. */
+/* Libera código e dados conforme os quadros gravados na tabela, limpa os
+ * PTEs e devolve também o quadro que contém a tabela. */
 void libera_recursos_paginados(int index)
 {
-    int quadro;
+    int pagina;
+    int entrada;
+    int *entradas;
 
-    for (int j=0; j<MAX_PAGINAS_CODIGO; j++)
+    if (tabela_processos[index].quadro_tabela >= 0)
     {
-        quadro = tabela_processos[index].quadros_codigo[j];
+        entradas = (int *) tabela_processos[index].tabela_paginas;
 
-        if (quadro >= 0)
+        for (pagina = 0;
+             pagina < tabela_processos[index].paginas_codigo;
+             pagina++)
         {
-            quadro_libera(quadro);
-            tabela_processos[index].quadros_codigo[j] = -1;
+            entrada = entradas[pagina];
+
+            if (entrada != 0)
+            {
+                quadro_libera(entrada & 8191);
+                entradas[pagina] = 0;
+            }
         }
+
+        if (tabela_processos[index].quadro_dados >= 0)
+        {
+            quadro_libera(tabela_processos[index].quadro_dados);
+            tabela_processos[index].quadro_dados = -1;
+        }
+
+        quadro_libera(tabela_processos[index].quadro_tabela);
     }
 
-    quadro = tabela_processos[index].quadro_dados;
-
-    if (quadro >= 0)
-    {
-        quadro_libera(quadro);
-        tabela_processos[index].quadro_dados = -1;
-    }
-
-    for (int j=0; j<256; j++)
-    {
-        tabelas_paginas[index][j] = 0;
-    }
-    
     tabela_processos[index].programa_id    = -1;
     tabela_processos[index].paginas_codigo = 0;
+    tabela_processos[index].tabela_paginas = 0;
+    tabela_processos[index].quadro_tabela  = -1;
+    tabela_processos[index].quadro_dados   = -1;
 }
 
 /* Cria um processo a partir do catálogo e só deixa pronto depois de
@@ -240,21 +288,7 @@ int cria_processo(int endereco_inicio)
                 tabela_processos[i].contexto[j] = 0;
             }
 
-            /* Novas inicializações para a parte 3. */
-            tabela_processos[i].programa_id = -1;
-            tabela_processos[i].paginas_codigo = 0;
-            tabela_processos[i].tabela_paginas = (int) &tabelas_paginas[i][0];
-            tabela_processos[i].quadro_dados = -1;
-
-            for (int j=0; j<MAX_PAGINAS_CODIGO; j++)
-            {
-                tabela_processos[i].quadros_codigo[j] = -1;
-            }
-
-            for (int j=0; j< 256; j++)
-            {
-                tabelas_paginas[i][j] = 0;
-            }
+            inicializa_recursos_paginados(i);
 
             tabela_processos[i].contexto[CTX_SP] = (int) &pilhas[i][TAMANHO_PILHA];
             tabela_processos[i].contexto[CTX_IP] = endereco_inicio;

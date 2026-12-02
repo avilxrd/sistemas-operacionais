@@ -50,7 +50,7 @@ struct Processo
     int programa_id;                        // ID no catálogo.
     int paginas_codigo;                     // Quantidade de páginas de código.
     int tabela_paginas;                     // Endereço físico da tabela de páginas.
-    int quadros_codigo[MAX_PAGINAS_CODIGO]; // Quadros alocados para o código.
+    int quadro_tabela;                      // Quadro que armazena a tabela.
     int quadro_dados;                       // Quadro fixo de dados e pilha.
 };
 
@@ -65,6 +65,9 @@ void libera_recursos_paginados(int index);
 /* Cria um processo paginado a partir do ID do catálogo. 
  * Retorna o índice na tabela ou -1 se falhar. */
 int cria_processo_programa(int programa_id);
+
+/* Carrega uma página de código ausente. Retorna 0 em sucesso ou -1 em erro. */
+int carrega_pagina_codigo(int index, int pagina);
 
 /* Libera a entrada do PID e torna PRONTOS os processos que esperavam por ele.
  * PID 0 significa o proprio processo atual. Retorna 0 para sucesso e -1 para erro.

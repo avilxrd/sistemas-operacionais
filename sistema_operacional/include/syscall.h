@@ -12,8 +12,8 @@
  * Escreve imediatamente, sem bloqueio. */
 int so_escreve(int caractere);
 
-/* Cria um processo a partir de uma funcao existente.
- * Retorna o PID (nao o indice) ou -1 se a tabela estiver cheia. */
+/* Cria um processo a partir do ID no catálogo de programas.
+ * Retorna o PID ou -1 se o ID for inválido (ou faltarem recursos). */
 int so_cria_processo(int endereco_inicio);
 
 /* Mata o processo com o PID informado. 0 significa o proprio processo.

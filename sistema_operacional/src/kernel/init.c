@@ -1,5 +1,7 @@
 #include "kernel.h"
 #include "quadros.h"
+#include "programa.h"
+#include "processo.h"
 
 int pid_init;
 
@@ -29,7 +31,8 @@ int kernel_inicio(void)
 
     inicializa_metricas();
 
-    index_init = cria_processo((int)init);
+    // index_init = cria_processo((int)init);
+    index_init = cria_processo_programa(TESTE_A);
 
     if (index_init == -1)
     {
@@ -37,6 +40,11 @@ int kernel_inicio(void)
     }
 
     pid_init = tabela_processos[index_init].pid;
+
+    if (cria_processo_programa(TESTE_B) == -1)
+    {
+        return -1;
+    }
 
     so_escalona();
 
