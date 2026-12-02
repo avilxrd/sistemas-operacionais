@@ -15,7 +15,7 @@ struct MetricaProcesso
     int pid;
     int estado;
     int preemps;
-    int entradas[4]; // LIVRE | PRONTO | EXECUTANDO | BLOQUEADO
+    int entradas[4];             // LIVRE | PRONTO | EXECUTANDO | BLOQUEADO
     struct Tempo tempos[4];
     struct Tempo inicio_estado;
     struct Tempo criacao;
@@ -24,6 +24,7 @@ struct MetricaProcesso
     struct Tempo resposta_total;
     int respostas;
     int aguardando_resposta;
+    int faltas_pagina;
 };
 
 /* Operacoes sobre tempos. Os argumentos de saida recebem o resultado. */
@@ -48,6 +49,9 @@ void contabiliza_estado(int registro);
 void registra_estado(int registro, int novo_estado);
 void registra_interrupcao(int numero);
 void registra_ociosidade(int ocioso);
+
+/* Conta uma falta de página atendida para o registro do processo. */
+void registra_falta_pagina(int registro);
 
 /* Fecha os intervalos antes de imprimir. A impressao nao entra nos tempos. */
 void finaliza_metricas(void);

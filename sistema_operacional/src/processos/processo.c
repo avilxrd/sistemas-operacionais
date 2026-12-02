@@ -6,6 +6,7 @@
 #include "escalonador.h"
 #include "quadros.h"
 #include "mancha.h"
+#include "metricas.h"
 
 /* Variaveis globais */
 struct Processo tabela_processos[MAX_PROCESSOS];
@@ -143,6 +144,8 @@ int carrega_pagina_codigo(int index, int pagina)
     );
 
     entradas[pagina] = 0x4000 | quadro;
+
+    registra_falta_pagina(tabela_processos[index].registro_metricas);
 
     return 0;
 }

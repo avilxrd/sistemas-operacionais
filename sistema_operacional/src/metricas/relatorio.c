@@ -84,6 +84,9 @@ void imprime_metricas(void)
         }
         metricas_texto(" | preempcoes: ");
         console_inteiro(historico[i].preemps);
+        metricas_texto(" | faltas de pagina: ");
+        console_inteiro(historico[i].faltas_pagina);
+        
         metricas_texto("\n  Entradas P/E/B: ");
         console_inteiro(historico[i].entradas[PRONTO]);
         console_escreve('/');

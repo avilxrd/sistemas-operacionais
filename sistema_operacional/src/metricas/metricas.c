@@ -185,6 +185,7 @@ int registra_criacao(int pid)
     tempo_zera(&historico[registro].retorno);
     tempo_zera(&historico[registro].resposta_total);
     tempo_zera(&historico[registro].inicio_resposta);
+    historico[registro].faltas_pagina = 0;
 
     for (int i=0; i<4; i++)
     {
@@ -293,4 +294,14 @@ void finaliza_metricas(void)
     {
         contabiliza_estado(i);
     }
+}
+
+/* Soma uma falta atendida ao histórico do processo, se o registro for válido. */
+void registra_falta_pagina(int registro)
+{
+    if (registro <= 0 || registro >= total_criados)
+    {
+        return;
+    }
+    historico[registro].faltas_pagina++;
 }
