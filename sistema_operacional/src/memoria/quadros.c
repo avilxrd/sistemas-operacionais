@@ -5,16 +5,22 @@
 #define BITS_POR_PALAVRA 16
 #define PALAVRAS_BITMAP  128
 
+#define QUADROS_COM_METADADOS 128
 #define QUADRO_INICIO_LIVRE 64
 #define QUADRO_LIMITE_BAIXO 128
 #define QUADRO_INICIO_PILHAS 104
+
+#define MAX_QUADROS_PAGINAVEIS 40
 
 int quadros_bitmap[PALAVRAS_BITMAP];
 int quadros_primeiro_livre;
 int quadros_cursor;
 
-int quadro_dono_processo[TOTAL_QUADROS];
-int quadro_indice_pte[TOTAL_QUADROS];
+int quadro_dono_processo[QUADROS_COM_METADADOS];
+int quadro_indice_pte[QUADROS_COM_METADADOS];
+
+int quadro_fila_fifo[MAX_QUADROS_PAGINAVEIS];
+int quadro_fila_fifo_quantidade;
 
 int quadros_ocupado(int quadro)
 {
@@ -45,12 +51,14 @@ void quadros_desmarca(int quadro)
 
 void quadros_inicializa(int primeiro_livre)
 {
+    quadro_fila_fifo_quantidade = 0;
+
     for (int i=0; i<PALAVRAS_BITMAP; i++)
     {
         quadros_bitmap[i] = 0;
     }
 
-    for (int i=0; i<TOTAL_QUADROS; i++)
+    for (int i=0; i<QUADROS_COM_METADADOS; i++)
     {
         quadro_dono_processo[i] = -1;
         quadro_indice_pte[i]    = -1;
@@ -131,6 +139,8 @@ int quadro_aloca(void)
 
 int quadro_libera(int quadro)
 {
+    int posicao;
+
     if (quadro < quadros_primeiro_livre || quadro >= QUADRO_INICIO_PILHAS)
     {
         return -1;
@@ -139,6 +149,27 @@ int quadro_libera(int quadro)
     if (!quadros_ocupado(quadro))
     {
         return -1;
+    }
+
+    if (quadro_dono_processo[quadro] != -1)
+    {
+        for (posicao=0; posicao<quadro_fila_fifo_quantidade; posicao++)
+        {
+            if (quadro_fila_fifo[posicao] == quadro)
+            {
+                break;
+            }
+        }
+
+        for (int i=posicao; i<quadro_fila_fifo_quantidade-1; i++)
+        {
+            quadro_fila_fifo[i] = quadro_fila_fifo[i+1];
+        }
+
+        if (posicao < quadro_fila_fifo_quantidade)
+        {
+            quadro_fila_fifo_quantidade--;
+        }
     }
 
     quadros_desmarca(quadro);
@@ -156,12 +187,19 @@ int quadro_libera(int quadro)
 
 int quadro_registra_pagina(int quadro, int processo, int pte)
 {
-    if (quadro   < 0 || quadro   >= TOTAL_QUADROS || 
+    if (quadro   < 0 || quadro   >= QUADROS_COM_METADADOS || 
         processo < 0 || processo >= MAX_PROCESSOS || 
-        pte      < 0 || pte      >  256           || !quadros_ocupado(quadro))
+        pte      < 0 || pte      >= 256           || !quadros_ocupado(quadro))
     {
         return -1;
     }
+
+    if (quadro_dono_processo[quadro] != -1 || quadro_fila_fifo_quantidade >= MAX_QUADROS_PAGINAVEIS)
+    {
+        return -1;
+    }
+    quadro_fila_fifo[quadro_fila_fifo_quantidade] = quadro;
+    quadro_fila_fifo_quantidade++;
 
     quadro_dono_processo[quadro] = processo;
     quadro_indice_pte[quadro] = pte;
@@ -170,7 +208,7 @@ int quadro_registra_pagina(int quadro, int processo, int pte)
 
 int quadro_processo(int quadro)
 {
-    if (quadro < 0 || quadro >= TOTAL_QUADROS)
+    if (quadro < 0 || quadro >= QUADROS_COM_METADADOS)
     {
         return -1;
     }
@@ -180,10 +218,21 @@ int quadro_processo(int quadro)
 
 int quadro_pte(int quadro)
 {
-    if (quadro < 0 || quadro >= TOTAL_QUADROS)
+    if (quadro < 0 || quadro >= QUADROS_COM_METADADOS)
     {
         return -1;
     }
 
     return quadro_indice_pte[quadro];
+}
+
+/* Escolhe o quadro registrado a há mais tempo. */
+int quadro_escolhe_fifo(void)
+{
+    if (quadro_fila_fifo_quantidade == 0)
+    {
+        return -1;
+    }
+
+    return quadro_fila_fifo[0];
 }

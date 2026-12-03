@@ -98,9 +98,50 @@ int prepara_memoria_paginada(int index, struct Programa *programa)
     }
 
     /* Dados/pilha com leitura e escrita. */
-    entradas[128] = -16384 | quadro;
+    entradas[128] = 0x8000 | quadro;
 
     return 0;
+}
+
+/* Expulsa a página residente mais antiga, salvando dados modificados. */
+int expulsa_quadro_fifo(void)
+{
+    int quadro;
+    int index;
+    int pagina;
+    int entrada;
+    int tipo;
+    int *entradas;
+
+    quadro = quadro_escolhe_fifo();
+
+    if (quadro == -1)
+    {
+        return -1;
+    }
+
+    index = quadro_processo(quadro);
+    pagina = quadro_pte(quadro);
+
+    if (index < 0 || index >= MAX_PROCESSOS ||
+        tabela_processos[index].estado == LIVRE ||
+        pagina < 0 || pagina > 256)
+    {
+        return -1;
+    }
+
+    entradas = (int *) tabela_processos[index].tabela_paginas;
+    entrada = entradas[pagina];
+    tipo = ((entrada >> 13) & 7) >> 1;
+
+    if (tipo == 0 || (entrada & 8191) != quadro)
+    {
+        return -1;
+    }
+
+    entradas[pagina] = 0;
+
+    return quadro_libera(quadro);
 }
 
 /* Carrega uma página de código ausente do disco e a mapeia como somente

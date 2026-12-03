@@ -20,4 +20,8 @@ int quadro_processo(int quadro);
 /* Consulta o índice PTE associado; retorna -1 se não houver registro. */
 int quadro_pte(int quadro);
 
+/* Retorna o quadro paginável mais antigo, ou -1 se nao houver candidato. */
+int quadro_escolhe_fifo(void);
+
+
 #endif
