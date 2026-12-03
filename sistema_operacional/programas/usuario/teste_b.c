@@ -9,17 +9,17 @@ void teste_b(void)
 {
     int repeticao;
 
-    escreve_caractere('\n');
-    escreve_caractere('B');
-    escreve_caractere('\n');
-
     for (repeticao = 0; repeticao < 8; repeticao++)
     {
+        escreve_caractere('B');
+        escreve_caractere('1' + repeticao);
+        escreve_caractere(' ');
         salta_pagina_codigo_dois();
         salta_pagina_codigo_quatro();
     }
 
-    escreve_caractere('F');
+    escreve_caractere('!');
+    escreve_caractere('\n');
     mata_processo(0);
 
     /* Protege contra uma falha inesperada no encerramento. */

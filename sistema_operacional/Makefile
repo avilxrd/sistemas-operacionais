@@ -29,7 +29,7 @@ build/%.asm: programas/usuario/%.c | build
 build/%.mob: build/%.asm programas/usuario/escreve_caractere.asm
 	$(MONTADOR) $^ -o $@
 
-TAM_SETOR_TESTE_B = 2048
+TAM_SETOR_TESTE_B = 2560
 
 build/teste_b.bin: build/teste_b.mob
 	$(MOB2BIN) $< $(TAM_SETOR_TESTE_B) $@

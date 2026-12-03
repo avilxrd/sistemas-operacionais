@@ -64,11 +64,9 @@ _kernel_inicio:
         ld      sp, r0      ; aponta para o contexto inicial montado em C
         rete                ; carrega registradores e entra no processo usuario
 
-
 ; Destino em caso de falha no boot e pedido de parada pelo kernel.
 falha_inicio:
         halt
-
 
 ; Pede a escrita ao SO e recebe o resultado em r0.
 _f_so_escreve:
@@ -82,7 +80,6 @@ _f_so_escreve:
         ld      sp, bp
         pop     bp
         ret
-
 
 ; Captura SP antes de empilhar o argumento para trata_syscall(quadro).
 entrada_syscall:

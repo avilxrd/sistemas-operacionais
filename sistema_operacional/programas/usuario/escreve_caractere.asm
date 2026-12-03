@@ -10,7 +10,6 @@ _f_escreve_caractere:
         pop     bp
         ret
 
-;
 _f_espera_processo:
         push    bp
         ld      bp, sp
@@ -41,12 +40,15 @@ _f_salta_pagina_ausente:
 ; A busca da rotina deve causar a carga sob demanda da página 1.
 _f_salta_pagina_codigo_dois:
         jmp     _f_codigo_pagina_dois
-
         .ds     256
 
 ; Imprime C para indicar que a execução chegou à segunda página, depois loopa.
 _f_codigo_pagina_dois:
-        ld      r1, 67
+        ld      r1, 80  ; ASCII 80 = P
+        ld      r0, 1
+        trap    7
+
+        ld      r1, 50  ; ASCII 50 = 2
         ld      r0, 1
         trap    7
         
@@ -55,9 +57,14 @@ _f_codigo_pagina_dois:
 
 ; Imprime E e retorna à função C que iniciou o ciclo.
 _f_codigo_pagina_tres:
-        ld      r1, 69
+        ld      r1, 80  ; ASCII 80 = P
         ld      r0, 1
         trap    7
+
+        ld      r1, 51  ; ASCII 51 = 3
+        ld      r0, 1
+        trap    7
+
         ret
 
 ; Salta para a quarta página para que ela entre no conjunto de trabalho.

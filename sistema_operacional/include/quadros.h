@@ -5,7 +5,7 @@
 #define PAGINACAO_LRU 1
 
 #ifndef ALGORITMO_PAGINACAO
-#define ALGORITMO_PAGINACAO PAGINACAO_LRU
+#define ALGORITMO_PAGINACAO PAGINACAO_FIFO
 #endif
 
 /* Inicializa o gerenciador.

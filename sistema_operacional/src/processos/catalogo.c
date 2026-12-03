@@ -5,7 +5,7 @@
 struct Programa catalogo_programas[QUANTIDADE_PROGRAMAS] = 
 {
     { TESTE_A, 0, 0, 0, 1 },
-    { TESTE_B, 0, 0, 1, 4 }
+    { TESTE_B, 0, 0, 1, 5 }
 };
 
 /* Procura um programa pelo ID e copia seus metadados para o chamador. 

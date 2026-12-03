@@ -17,7 +17,6 @@ int  relogio_contador(void);
  * Retorna 0 em sucesso ou valor diferente de 0 em erro. */
 int disco_le_setor(int face, int trilha, int setor, int destino);
 
-
 /* Escreve um setor do disco 0 a partir de um endereço físico baixo.
  * Retorna 0 em sucesso ou valor diferente de 0 em erro. */
 int disco_escreve_setor(int face, int trilha, int setor, int origem);

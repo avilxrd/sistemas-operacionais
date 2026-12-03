@@ -6,7 +6,7 @@
 #define ESC_PRIORIDADE 1
 #define ESC_SIMPLES    2
 
-/* Remove do um processo da fila de prontos.
+/* Remove um processo da fila de prontos.
  * Procura pelo index na fila. Desloca os elementos apos remocao.
  * Decrementa a quantidade de elementos da fila. */
 void remove_fila(int index);

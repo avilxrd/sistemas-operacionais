@@ -92,6 +92,14 @@ void so_escalona(void)
     muda_estado(processo_atual, EXECUTANDO);
     quantum_restante = QUANTUM;
 
+
+    // Imprime $[n] sempre que o escalonador escolher um processo para executar.
+    console_escreve('\n');
+    console_escreve('$');
+    console_escreve('[');
+    console_escreve('0' + processo_atual);
+    console_escreve(']');
+    console_escreve('\n');
 }
 
 int adiciona_fila(int index)

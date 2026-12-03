@@ -227,22 +227,12 @@ int quadro_pte(int quadro)
 /* Escolhe o quadro registrado a há mais tempo. */
 int quadro_escolhe_fifo(void)
 {
-    int quadro;
-
-    /* A página 128 contém dados e pilha. O Mancha não preserva o endereço
-     * virtual do operando que causou uma falta de dados, então o handler não
-     * consegue restaurá-la com segurança. Mantemos essa página residente e
-     * substituímos apenas páginas de código. */
-    for (int i=0; i<quadro_fila_fifo_quantidade; i++)
+    if (quadro_fila_fifo_quantidade == 0)
     {
-        quadro = quadro_fila_fifo[i];
-        if (quadro_pte(quadro) != 128)
-        {
-            return quadro;
-        }
+        return -1;
     }
 
-    return -1;
+    return quadro_fila_fifo[0];
 }
 
 /* */
@@ -293,21 +283,20 @@ void quadros_atualiza_lru(void)
 int quadro_escolhe_lru(void)
 {
     int quadro;
-    int escolhido = -1;
+    int escolhido;
 
-    for (int i=0; i<quadro_fila_fifo_quantidade; i++)
+    if (quadro_fila_fifo_quantidade == 0)
+    {
+        return -1;
+    }
+
+    escolhido = quadro_fila_fifo[0];
+
+    for (int i=1; i<quadro_fila_fifo_quantidade; i++)
     {
         quadro = quadro_fila_fifo[i];
 
-        /* Dados/pilha ficam residentes pela mesma limitação do handler de
-         * falta descrita em quadro_escolhe_fifo(). */
-        if (quadro_pte(quadro) == 128)
-        {
-            continue;
-        }
-
-        if (escolhido == -1 ||
-            quadro_idade_lru[quadro - QUADRO_INICIO_LIVRE] <
+        if (quadro_idade_lru[quadro - QUADRO_INICIO_LIVRE] <
             quadro_idade_lru[escolhido - QUADRO_INICIO_LIVRE])
         {
             escolhido = quadro;

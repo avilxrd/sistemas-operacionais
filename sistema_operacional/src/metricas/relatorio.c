@@ -2,7 +2,7 @@
 #include "mancha.h"
 #include "relatorio.h"
 
-void metricas_texto(char *texto)
+void console_texto(char *texto)
 {
     while (*texto != 0)
     {
@@ -45,74 +45,82 @@ void imprime_metricas(void)
     struct Tempo media;
 
     finaliza_metricas();
-    metricas_texto("\nMetricas (tempos em instrucoes):");
-    metricas_texto("\nProcessos criados: ");
+    console_texto("\n\n========== Metricas do SO ==========\n");
+    console_texto("Resumo da execucao\n");
+    console_texto("  Processos criados: ");
     console_inteiro(total_criados);
-    metricas_texto(" | preempcoes: ");
+    console_texto("\n  Preempcoes: ");
     console_inteiro(total_preemps);
-    metricas_texto("\nTempo total: ");
+    console_texto("\n  Tempo total (instrucoes): ");
     tempo_imprime(&tempo_total);
-    metricas_texto(" | ocioso: ");
+    console_texto("\n  Tempo ocioso (instrucoes): ");
     tempo_imprime(&tempo_ocioso);
-    metricas_texto("\nSubstituicoes de paginas: ");
+    console_texto("\n  Substituicoes de paginas: ");
     console_inteiro(consulta_substituicoes());
 
-    metricas_texto("\nInterrupcoes [tipo:quantidade]:");
+    console_texto("\n\nInterrupcoes (tipo: quantidade)\n");
+    int imprimiu_interrupcao = 0;
     for (int i=0; i<16; i++)
     {
-        if (i == 8)
+        if (interrupcoes[i] != 0)
         {
-            metricas_texto("\n");
+            if (imprimiu_interrupcao)
+            {
+                console_escreve('\n');
+            }
+            console_texto("  ");
+            console_inteiro(i);
+            console_texto(": ");
+            console_inteiro(interrupcoes[i]);
+            imprimiu_interrupcao = 1;
         }
-        console_escreve(' ');
-        console_inteiro(i);
-        console_escreve(':');
-        console_inteiro(interrupcoes[i]);
     }
 
-    metricas_texto("\nPor processo (P=pronto E=executando B=bloqueado):\n");
+    console_texto("\n\nProcessos (tempos em instrucoes)\n");
+    console_texto("Estados: P=pronto, E=executando, B=bloqueado\n");
     for (int i=0; i<total_criados; i++)
     {
-        metricas_texto("PID ");
+        console_texto("\nPID ");
         console_inteiro(historico[i].pid);
         if (historico[i].estado == LIVRE)
         {
-            metricas_texto(" encerrado | retorno: ");
+            console_texto(" - encerrado\n  Tempo de retorno: ");
             tempo_imprime(&historico[i].retorno);
         }
         else
         {
-            metricas_texto(" ativo | retorno: pendente");
+            console_texto(" - ativo\n  Tempo de retorno: pendente");
         }
-        metricas_texto(" | preempcoes: ");
+        console_texto("\n  Preempcoes: ");
         console_inteiro(historico[i].preemps);
-        metricas_texto(" | faltas de pagina: ");
+        console_texto("\n  Faltas de pagina: ");
         console_inteiro(historico[i].faltas_pagina);
-        
-        metricas_texto("\n  Entradas P/E/B: ");
+
+        console_texto("\n  Entradas nos estados P/E/B: ");
         console_inteiro(historico[i].entradas[PRONTO]);
         console_escreve('/');
         console_inteiro(historico[i].entradas[EXECUTANDO]);
         console_escreve('/');
         console_inteiro(historico[i].entradas[BLOQUEADO]);
-        metricas_texto(" | tempos P/E/B: ");
+        console_texto("\n  Tempos P/E/B: ");
         tempo_imprime(&historico[i].tempos[PRONTO]);
         console_escreve('/');
         tempo_imprime(&historico[i].tempos[EXECUTANDO]);
         console_escreve('/');
         tempo_imprime(&historico[i].tempos[BLOQUEADO]);
-        metricas_texto("\n  Resposta media: ");
+        console_texto("\n  Resposta media: ");
         if (historico[i].respostas == 0)
         {
-            metricas_texto("n/a");
+            console_texto("n/a");
         }
         else
         {
             tempo_media(&media, &historico[i].resposta_total, historico[i].respostas);
             tempo_imprime(&media);
         }
-        metricas_texto(" | respostas concluidas: ");
+        console_texto("\n  Respostas concluidas: ");
         console_inteiro(historico[i].respostas);
-        console_escreve(10);
+        console_escreve('\n');
     }
+    console_texto("\n=====================================\n");
 }
