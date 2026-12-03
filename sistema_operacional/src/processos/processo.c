@@ -113,7 +113,7 @@ int expulsa_quadro_vitima(void)
     int tipo;
     int *entradas;
 
-    quadro = quadro_escolhe_fifo();
+    quadro = quadro_escolhe_vitima();
 
     if (quadro == -1)
     {

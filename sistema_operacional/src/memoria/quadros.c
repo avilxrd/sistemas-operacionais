@@ -64,6 +64,7 @@ void quadros_inicializa(int primeiro_livre)
     {
         quadro_dono_processo[i] = -1;
         quadro_indice_pte[i]    = -1;
+        quadro_idade_lru[i]     = 0;
     }
 
     if (primeiro_livre < QUADRO_INICIO_LIVRE)
@@ -122,6 +123,7 @@ int quadro_aloca(void)
                 quadros_marca(quadro);
                 quadro_dono_processo[quadro] = -1;
                 quadro_indice_pte[quadro] = -1;
+                quadro_idade_lru[quadro] = 0;
 
                 if (quadro+1 >= QUADRO_INICIO_PILHAS)
                 {
@@ -178,6 +180,7 @@ int quadro_libera(int quadro)
 
     quadro_dono_processo[quadro] = -1;
     quadro_indice_pte[quadro] = -1;
+    quadro_idade_lru[quadro] = 0;
 
     if (quadro < quadros_cursor)
     {
@@ -205,6 +208,7 @@ int quadro_registra_pagina(int quadro, int processo, int pte)
 
     quadro_dono_processo[quadro] = processo;
     quadro_indice_pte[quadro] = pte;
+    quadro_idade_lru[quadro] = 0;
     return 0;
 }
 
@@ -229,7 +233,7 @@ int quadro_pte(int quadro)
 }
 
 /* Escolhe o quadro registrado a há mais tempo. */
-int quadro_escolha_vitima(void)
+int quadro_escolhe_fifo(void)
 {
     if (quadro_fila_fifo_quantidade == 0)
     {
@@ -315,5 +319,5 @@ int quadro_escolhe_vitima(void)
         return quadro_escolhe_lru();
     }
 
-    return quadro_escolha_vitima();
+    return quadro_escolhe_fifo();
 }
