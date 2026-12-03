@@ -47,9 +47,13 @@ void quadros_inicializa(int primeiro_livre)
 {
     for (int i=0; i<PALAVRAS_BITMAP; i++)
     {
-        quadro_dono_processo[i] = -1;
-        quadro_indice_pte[i] = -1;
         quadros_bitmap[i] = 0;
+    }
+
+    for (int i=0; i<TOTAL_QUADROS; i++)
+    {
+        quadro_dono_processo[i] = -1;
+        quadro_indice_pte[i]    = -1;
     }
 
     if (primeiro_livre < QUADRO_INICIO_LIVRE)
@@ -152,9 +156,9 @@ int quadro_libera(int quadro)
 
 int quadro_registra_pagina(int quadro, int processo, int pte)
 {
-    if (quadro < 0   || quadro < TOTAL_QUADROS   || 
-        processo < 0 || processo > MAX_PROCESSOS || 
-        pte < 0      || pte > 256 || !quadros_ocupado(quadro))
+    if (quadro   < 0 || quadro   >= TOTAL_QUADROS || 
+        processo < 0 || processo >= MAX_PROCESSOS || 
+        pte      < 0 || pte      >  256           || !quadros_ocupado(quadro))
     {
         return -1;
     }
