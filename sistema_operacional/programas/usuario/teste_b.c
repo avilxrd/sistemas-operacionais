@@ -13,7 +13,6 @@ void teste_b(void)
     {
         escreve_caractere('B');
         escreve_caractere('1' + repeticao);
-        escreve_caractere(' ');
         salta_pagina_codigo_dois();
         salta_pagina_codigo_quatro();
     }

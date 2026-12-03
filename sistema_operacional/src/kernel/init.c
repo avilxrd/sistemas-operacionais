@@ -3,7 +3,7 @@
 #include "programa.h"
 #include "processo.h"
  
-#define PRIMEIRO_QUADRO_LIVRE 95
+#define PRIMEIRO_QUADRO_LIVRE 96
 
 int pid_init;
  

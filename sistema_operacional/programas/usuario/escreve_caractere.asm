@@ -44,24 +44,16 @@ _f_salta_pagina_codigo_dois:
 
 ; Imprime C para indicar que a execução chegou à segunda página, depois loopa.
 _f_codigo_pagina_dois:
-        ld      r1, 80  ; ASCII 80 = P
+        ld      r1, 43  ; ASCII 43 = +
         ld      r0, 1
         trap    7
 
-        ld      r1, 50  ; ASCII 50 = 2
-        ld      r0, 1
-        trap    7
-        
         jmp     _f_codigo_pagina_tres
         .ds     256
 
 ; Imprime E e retorna à função C que iniciou o ciclo.
 _f_codigo_pagina_tres:
-        ld      r1, 80  ; ASCII 80 = P
-        ld      r0, 1
-        trap    7
-
-        ld      r1, 51  ; ASCII 51 = 3
+        ld      r1, 43  ; ASCII 43 = +
         ld      r0, 1
         trap    7
 
