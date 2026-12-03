@@ -69,6 +69,9 @@ int cria_processo_programa(int programa_id);
 /* Carrega uma página de código ausente. Retorna 0 em sucesso ou -1 em erro. */
 int carrega_pagina_codigo(int index, int pagina);
 
+/* Restaura a página de dados ausente do swap ou a inicializa com zeros. */
+int carrega_pagina_dados(int index);
+
 /* Libera a entrada do PID e torna PRONTOS os processos que esperavam por ele.
  * PID 0 significa o proprio processo atual. Retorna 0 para sucesso e -1 para erro.
  * A escolha do proximo processo fica com o chamador. Nao altera processo_atual. */

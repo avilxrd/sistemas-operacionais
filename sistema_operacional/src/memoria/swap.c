@@ -41,7 +41,7 @@ int swap_salva_dados(int index, int quadro)
 /*  */
 int swap_carrega_dados(int index, int quadro)
 {
-    if (index < 0 || index > MAX_PROCESSOS || quadro < 0)
+    if (index < 0 || index >= MAX_PROCESSOS || quadro < 0)
     {
         return -1;
     }

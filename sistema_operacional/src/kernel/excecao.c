@@ -44,8 +44,18 @@ int trata_excecao(int *quadro, int numero)
         {
             return 0;
         }
-    }
 
+        /* Se o IP pertence a uma página de código já presente e a página
+         * de dados está ausente, tenta restaurar os dados expulsos. */
+        if (pagina >= 0 &&
+            pagina < MAX_PAGINAS_CODIGO &&
+            entradas[pagina] != 0 &&
+            entradas[128] == 0 &&
+            carrega_pagina_dados(processo_atual) == 0)
+        {
+            return 0;
+        }
+    }
 
     salva_contexto(quadro);
     if (tabela_processos[processo_atual].pid == kernel_pid_init())

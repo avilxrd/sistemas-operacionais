@@ -1,6 +1,13 @@
 #ifndef QUADROS_H
 #define QUADROS_H
 
+#define PAGINACAO_FIFO 0
+#define PAGINACAO_LRU 1
+
+#ifndef ALGORITMO_PAGINACAO
+#define ALGORITMO_PAGINACAO PAGINACAO_FIFO
+#endif
+
 /* Inicializa o gerenciador.
  * primeiro_livre é o índice do primeiro quadro disponível para processos. */
 void quadros_inicializa(int primeiro_livre);
@@ -23,5 +30,13 @@ int quadro_pte(int quadro);
 /* Retorna o quadro paginável mais antigo, ou -1 se nao houver candidato. */
 int quadro_escolhe_fifo(void);
 
+/* Atualiza as idades LRU e limpa os bits de acesso das páginas residentes. */
+void quadros_atualiza_lru(void);
+
+/* Escolhe a página residente com menor idade LRU. */
+int quadro_escolhe_lru(void);
+
+/* Escolhe uma vítima usando a política configurada. */
+int quadro_escolhe_vitima(void);
 
 #endif

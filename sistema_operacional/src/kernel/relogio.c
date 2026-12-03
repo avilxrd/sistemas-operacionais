@@ -1,4 +1,5 @@
 #include "kernel.h"
+#include "quadros.h"
 
 /* Entrega caracteres aos processos bloqueados por leitura. Grava o
  * caractere no r0 salvo e torna o leitor PRONTO. */
@@ -25,6 +26,8 @@ void trata_pendencias(void)
 int trata_relogio(int *quadro)
 {
     registra_interrupcao(10);
+
+    quadros_atualiza_lru();
 
     salva_contexto(quadro);
 

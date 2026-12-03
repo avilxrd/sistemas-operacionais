@@ -12,6 +12,8 @@
 
 #define MAX_QUADROS_PAGINAVEIS 40
 
+int quadro_idade_lru[QUADROS_COM_METADADOS];
+
 int quadros_bitmap[PALAVRAS_BITMAP];
 int quadros_primeiro_livre;
 int quadros_cursor;
@@ -227,7 +229,7 @@ int quadro_pte(int quadro)
 }
 
 /* Escolhe o quadro registrado a há mais tempo. */
-int quadro_escolhe_fifo(void)
+int quadro_escolha_vitima(void)
 {
     if (quadro_fila_fifo_quantidade == 0)
     {
@@ -235,4 +237,83 @@ int quadro_escolhe_fifo(void)
     }
 
     return quadro_fila_fifo[0];
+}
+
+/* */
+void quadros_atualiza_lru(void)
+{
+    int quadro;
+    int processo;
+    int pagina;
+    int entrada;
+    int tipo;
+    int *entradas;
+
+    for (int i=0; i<quadro_fila_fifo_quantidade; i++)
+    {
+        quadro = quadro_fila_fifo[i];
+        processo = quadro_processo(quadro);
+        pagina = quadro_pte(quadro);
+
+        if (processo < 0 || processo >= MAX_PROCESSOS ||
+            tabela_processos[processo].estado == LIVRE ||
+            pagina < 0 || pagina >= 256)
+        {
+            continue;
+        }
+
+        entradas = (int *) tabela_processos[processo].tabela_paginas;
+        entrada = entradas[pagina];
+        tipo = ((entrada >> 13) & 7) >> 1;
+
+        if (tipo == 0 || (entrada & 8191) != quadro)
+        {
+            continue;
+        }
+
+        quadro_idade_lru[quadro] = quadro_idade_lru[quadro] >> 1;
+
+        if ((entrada & 8192) != 0)
+        {
+            quadro_idade_lru[quadro] = quadro_idade_lru[quadro] | 16384;
+            entradas[pagina] = entrada & ~8192;
+        }
+    }
+}
+
+/* Retorna a página residente com menor contador de envelhecimento. */
+int quadro_escolhe_lru(void)
+{
+    int quadro;
+    int escolhido;
+
+    if (quadro_fila_fifo_quantidade == 0)
+    {
+        return -1;
+    }
+
+    escolhido = quadro_fila_fifo[0];
+
+    for (int i=1; i<quadro_fila_fifo_quantidade; i++)
+    {
+        quadro = quadro_fila_fifo[i];
+
+        if (quadro_idade_lru[quadro] < quadro_idade_lru[escolhido])
+        {
+            escolhido = quadro;
+        }
+    }
+
+    return escolhido;
+}
+
+/* Despacha a escolha da vítima para a política configurada. */
+int quadro_escolhe_vitima(void)
+{
+    if (ALGORITMO_PAGINACAO == PAGINACAO_LRU)
+    {
+        return quadro_escolhe_lru();
+    }
+
+    return quadro_escolha_vitima();
 }

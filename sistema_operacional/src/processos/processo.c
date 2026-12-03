@@ -104,7 +104,7 @@ int prepara_memoria_paginada(int index, struct Programa *programa)
 }
 
 /* Expulsa a página residente mais antiga, salvando dados modificados. */
-int expulsa_quadro_fifo(void)
+int expulsa_quadro_vitima(void)
 {
     int quadro;
     int index;
@@ -125,7 +125,7 @@ int expulsa_quadro_fifo(void)
 
     if (index < 0 || index >= MAX_PROCESSOS ||
         tabela_processos[index].estado == LIVRE ||
-        pagina < 0 || pagina > 256)
+        pagina < 0 || pagina >= 256)
     {
         return -1;
     }
@@ -139,9 +139,42 @@ int expulsa_quadro_fifo(void)
         return -1;
     }
 
+    if (tipo == 3)
+    {
+        if (pagina != 128 || swap_salva_dados(index, quadro) != 0)
+        {
+            return -1;
+        }
+    }
+
     entradas[pagina] = 0;
 
+    if (pagina == 128)
+    {
+        tabela_processos[index].quadro_dados = -1;
+    }
+
     return quadro_libera(quadro);
+}
+
+/* Aloca um quadro. Se não houver livre, expulsa a página da FIFO mais antiga. */
+int aloca_quadro_paginado(void)
+{
+    int quadro;
+
+    quadro = quadro_aloca();
+
+    if (quadro != -1)
+    {
+        return quadro;
+    }
+
+    if (expulsa_quadro_vitima() != 0)
+    {
+        return -1;
+    }
+
+    return quadro_aloca();
 }
 
 /* Carrega uma página de código ausente do disco e a mapeia como somente
@@ -178,8 +211,7 @@ int carrega_pagina_codigo(int index, int pagina)
         return -1;
     }
 
-    quadro = quadro_aloca();
-
+    quadro = aloca_quadro_paginado();
     if (quadro == -1)
     {
         return -1;
@@ -202,6 +234,57 @@ int carrega_pagina_codigo(int index, int pagina)
 
     registra_falta_pagina(tabela_processos[index].registro_metricas);
 
+    return 0;
+}
+
+/*  */
+int carrega_pagina_dados(int index)
+{
+    int quadro;
+    int resultado_swap;
+    int *entradas;
+
+    if (index < 0 || index >= MAX_PROCESSOS || 
+        tabela_processos[index].estado == LIVRE)
+    {
+        return -1;
+    }
+
+    entradas = (int *) tabela_processos[index].tabela_paginas;
+
+    if (entradas[128] != 0)
+    {
+        return -1;
+    }
+
+    quadro = aloca_quadro_paginado();
+    if (quadro == -1)
+    {
+        return -1;
+    }
+
+    resultado_swap = swap_carrega_dados(index, quadro);
+
+    if (resultado_swap < 0)
+    {
+        quadro_libera(quadro);
+        return -1;
+    }
+    if (resultado_swap == 0)
+    {
+        zera_quadro_fisico(quadro);
+    }
+    if (quadro_registra_pagina(quadro, index, 128) != 0)
+    {
+        quadro_libera(quadro);
+        return -1;
+    }
+
+    entradas[128] = 0x8000 | quadro;
+    tabela_processos[index].quadro_dados = quadro;
+
+    registra_falta_pagina(tabela_processos[index].registro_metricas);
+    
     return 0;
 }
 
