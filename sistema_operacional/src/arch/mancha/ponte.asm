@@ -415,6 +415,7 @@ _f_disco_le_setor:
         ld      r2, (bp+8)
         ld      r3, (bp+10)
         call    bios_disco_le_setor
+        call    bios_disco_erro
 
         ld      sp, bp
         pop     bp
@@ -431,6 +432,7 @@ _f_disco_escreve_setor:
         ld      r2, (bp+8)
         ld      r3, (bp+10)
         call    bios_disco_escreve_setor
+        call    bios_disco_erro
 
         ld      sp, bp
         pop     bp

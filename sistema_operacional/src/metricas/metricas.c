@@ -12,6 +12,7 @@ int ultimo_contador;
 int voltas_pendentes;
 int sistema_ocioso;
 int metricas_finalizadas;
+int total_substituicoes;
 
 void tempo_zera(struct Tempo *tempo)
 {
@@ -154,6 +155,7 @@ void inicializa_metricas(void)
     voltas_pendentes = 0;
     sistema_ocioso = 0;
     metricas_finalizadas = 0;
+    total_substituicoes = 0;
 
     for (int i=0; i<16; i++)
     {
@@ -165,6 +167,18 @@ void inicializa_metricas(void)
     tempo_zera(&tempo_ocioso);
     relogio_inicia(PERIODO_RELOGIO);
     ultimo_contador = relogio_contador();
+}
+
+/* Conta uma página retirada para liberar seu quadro físico. */
+void registra_substituicao(void)
+{
+    total_substituicoes++;
+}
+
+/* Retorna o total de substituições desde o início da execução. */
+int consulta_substituicoes(void)
+{
+    return total_substituicoes;
 }
 
 int registra_criacao(int pid)
@@ -299,7 +313,7 @@ void finaliza_metricas(void)
 /* Soma uma falta atendida ao histórico do processo, se o registro for válido. */
 void registra_falta_pagina(int registro)
 {
-    if (registro <= 0 || registro >= total_criados)
+    if (registro < 0 || registro >= total_criados)
     {
         return;
     }

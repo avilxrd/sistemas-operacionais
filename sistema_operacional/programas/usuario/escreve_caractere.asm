@@ -9,11 +9,33 @@ _f_escreve_caractere:
         ld      sp, bp
         pop     bp
         ret
-        
-; Salta para a página virtual de código 1, ausente neste programa.
-; A busca da próxima instrução deve gerar interrupção 5.
+
+;
+_f_espera_processo:
+        push    bp
+        ld      bp, sp
+        ld      r1, (bp+4)
+        ld      r0, 4
+        trap    7
+
+        ld      sp, bp
+        pop     bp
+        ret
+
+; Encerra o processo indicado em pid. Com pid=0, encerra o chamador.
+_f_mata_processo:
+        push    bp
+        ld      bp, sp
+        ld      r1, (bp+4)
+        ld      r0, 3
+        trap    7
+        ld      sp, bp
+        pop     bp
+        ret
+
+; Salta para o primeiro endereço após as três páginas declaradas.
 _f_salta_pagina_ausente:
-        jmp     1024
+        jmp     1536
 
 ; Salta para uma rotina que fica depois de uma área de 512 bytes.
 ; A busca da rotina deve causar a carga sob demanda da página 1.
@@ -28,9 +50,22 @@ _f_codigo_pagina_dois:
         ld      r0, 1
         trap    7
         
-        ld      r0, 512
-        ld      r1, (r0)        ; Acesso à página de dados ausente.
-        ld      r1, 68
+        jmp     _f_codigo_pagina_tres
+        .ds     256
+
+; Imprime E e retorna à função C que iniciou o ciclo.
+_f_codigo_pagina_tres:
+        ld      r1, 69
         ld      r0, 1
-        trap    7               ; Imprime D se a falta não encerrou B.
-        jmp     _f_codigo_pagina_dois
+        trap    7
+        ret
+
+; Salta para a quarta página para que ela entre no conjunto de trabalho.
+_f_salta_pagina_codigo_quatro:
+        jmp     _f_codigo_pagina_quatro
+
+        .ds     256
+
+; Retorna ao chamador em teste_b, mantendo a página recém-acessada no teste.
+_f_codigo_pagina_quatro:
+        ret

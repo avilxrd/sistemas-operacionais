@@ -103,7 +103,7 @@ int prepara_memoria_paginada(int index, struct Programa *programa)
     return 0;
 }
 
-/* Expulsa a página residente mais antiga, salvando dados modificados. */
+/* Expulsa a vítima da política ativa e conta a substituição concluída. */
 int expulsa_quadro_vitima(void)
 {
     int quadro;
@@ -111,12 +111,17 @@ int expulsa_quadro_vitima(void)
     int pagina;
     int entrada;
     int tipo;
+    int resultado;
     int *entradas;
 
     quadro = quadro_escolhe_vitima();
 
     if (quadro == -1)
     {
+        console_escreve('\n');
+        console_escreve('V');
+        console_escreve('0');
+        console_escreve('\n');
         return -1;
     }
 
@@ -127,6 +132,16 @@ int expulsa_quadro_vitima(void)
         tabela_processos[index].estado == LIVRE ||
         pagina < 0 || pagina >= 256)
     {
+        console_escreve('\n');
+        console_escreve('V');
+        console_escreve('1');
+        console_escreve(':');
+        console_inteiro(quadro);
+        console_escreve(':');
+        console_inteiro(index);
+        console_escreve(':');
+        console_inteiro(pagina);
+        console_escreve('\n');
         return -1;
     }
 
@@ -134,15 +149,45 @@ int expulsa_quadro_vitima(void)
     entrada = entradas[pagina];
     tipo = ((entrada >> 13) & 7) >> 1;
 
+    console_escreve('\n');
+    console_escreve('V');
+    console_inteiro(tabela_processos[index].pid);
+    console_escreve(':');
+    console_inteiro(pagina);
+    console_escreve(':');
+    console_inteiro(quadro);
+    console_escreve(':');
+    console_inteiro(tipo);
+    console_escreve('\n');
+
     if (tipo == 0 || (entrada & 8191) != quadro)
     {
+        console_escreve('V');
+        console_escreve('2');
+        console_escreve('\n');
         return -1;
     }
 
     if (tipo == 3)
     {
-        if (pagina != 128 || swap_salva_dados(index, quadro) != 0)
+        if (pagina != 128)
         {
+            console_escreve('V');
+            console_escreve('3');
+            console_escreve(':');
+            console_escreve('P');
+            console_escreve('\n');
+            return -1;
+        }
+
+        resultado = swap_salva_dados(index, quadro);
+        if (resultado != 0)
+        {
+            console_escreve('V');
+            console_escreve('3');
+            console_escreve(':');
+            console_inteiro(resultado);
+            console_escreve('\n');
             return -1;
         }
     }
@@ -154,10 +199,19 @@ int expulsa_quadro_vitima(void)
         tabela_processos[index].quadro_dados = -1;
     }
 
-    return quadro_libera(quadro);
+    if (quadro_libera(quadro) != 0)
+    {
+        console_escreve('V');
+        console_escreve('4');
+        console_escreve('\n');
+        return -1;
+    }
+
+    registra_substituicao();
+    return 0;
 }
 
-/* Aloca um quadro. Se não houver livre, expulsa a página da FIFO mais antiga. */
+/* Aloca um quadro; se necessário, abre espaço usando a política configurada. */
 int aloca_quadro_paginado(void)
 {
     int quadro;
@@ -217,12 +271,16 @@ int carrega_pagina_codigo(int index, int pagina)
         return -1;
     }
 
-    disco_le_setor(
+    if (disco_le_setor(
         programa.face,
         programa.trilha,
         programa.setor_inicial + pagina,
         quadro * 512
-    );
+    ) != 0)
+    {
+        quadro_libera(quadro);
+        return -1;
+    }
 
     if (quadro_registra_pagina(quadro, index, pagina) != 0)
     {
@@ -511,6 +569,14 @@ int mata_processo(int pid)
                     tabela_processos[j].pid_esperado = 0;
                     tabela_processos[j].motivo_bloqueio = BLOQ_NENHUM;
                     tabela_processos[j].contexto[0] = 0;
+                    console_escreve('\n');
+                    console_escreve('A');
+                    console_inteiro(tabela_processos[j].pid);
+                    console_escreve(':');
+                    console_inteiro(tabela_processos[j].contexto[CTX_IP]);
+                    console_escreve(':');
+                    console_inteiro(tabela_processos[j].contexto[CTX_SP]);
+                    console_escreve('\n');
                     torna_pronto(j);
                 }
             }
@@ -540,6 +606,14 @@ int espera_processo(int pid)
         {
             tabela_processos[processo_atual].pid_esperado = pid;
             tabela_processos[processo_atual].motivo_bloqueio = BLOQ_PROCESSO;
+            console_escreve('\n');
+            console_escreve('W');
+            console_inteiro(tabela_processos[processo_atual].pid);
+            console_escreve(':');
+            console_inteiro(tabela_processos[processo_atual].contexto[CTX_IP]);
+            console_escreve(':');
+            console_inteiro(tabela_processos[processo_atual].contexto[CTX_SP]);
+            console_escreve('\n');
             muda_estado(processo_atual, BLOQUEADO);
             return 0;
         }

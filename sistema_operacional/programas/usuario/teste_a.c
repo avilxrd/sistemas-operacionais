@@ -1,11 +1,17 @@
 /* Programa mínimo de referência para validar carga a partir do endereço 0. */
 void escreve_caractere(int c);
+void mata_processo(int pid);
+void espera_processo(int pid);
 
+/* Escreve 50 dígitos e encerra o processo para produzir um relatório finito. */
 void teste_a(void)
 {
-    int contador = 0;
+    int contador;
+    int repeticao;
 
-    for (;;)
+    contador = 0;
+
+    for (repeticao = 0; repeticao < 50; repeticao++)
     {
         escreve_caractere('0' + contador);
         contador++;
@@ -14,5 +20,13 @@ void teste_a(void)
         {
             contador = 0;
         }
+    }
+
+    espera_processo(2);
+    mata_processo(0);
+
+    /* Protege contra uma falha inesperada no encerramento. */
+    for (;;)
+    {
     }
 }

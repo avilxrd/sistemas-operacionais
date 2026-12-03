@@ -1,13 +1,11 @@
 #include "quadros.h"
 #include "processo.h"
 
-#define TOTAL_QUADROS    2048
 #define BITS_POR_PALAVRA 16
-#define PALAVRAS_BITMAP  128
+#define PALAVRAS_BITMAP  7
 
-#define QUADROS_COM_METADADOS 128
+#define QUADROS_COM_METADADOS 40
 #define QUADRO_INICIO_LIVRE 64
-#define QUADRO_LIMITE_BAIXO 128
 #define QUADRO_INICIO_PILHAS 104
 
 #define MAX_QUADROS_PAGINAVEIS 40
@@ -86,17 +84,7 @@ void quadros_inicializa(int primeiro_livre)
         quadros_marca(i);
     }
 
-    /* Reserva as pilhas fixas da BIOS e do Kernel. */
-    for (int i=QUADRO_INICIO_PILHAS; i<QUADRO_LIMITE_BAIXO; i++)
-    {
-        quadros_marca(i);
-    }
-
-    /* Ignora os quadros altos (primeira versao). */
-    for (int i=QUADRO_LIMITE_BAIXO; i<TOTAL_QUADROS; i++)
-    {
-        quadros_marca(i);
-    }
+    /* O bitmap cobre até o fim da região disponível, no quadro 103. */
 }
 
 int quadro_aloca(void)
@@ -121,9 +109,9 @@ int quadro_aloca(void)
             if (!quadros_ocupado(quadro))
             {
                 quadros_marca(quadro);
-                quadro_dono_processo[quadro] = -1;
-                quadro_indice_pte[quadro] = -1;
-                quadro_idade_lru[quadro] = 0;
+                quadro_dono_processo[quadro - QUADRO_INICIO_LIVRE] = -1;
+                quadro_indice_pte[quadro - QUADRO_INICIO_LIVRE] = -1;
+                quadro_idade_lru[quadro - QUADRO_INICIO_LIVRE] = 0;
 
                 if (quadro+1 >= QUADRO_INICIO_PILHAS)
                 {
@@ -155,7 +143,7 @@ int quadro_libera(int quadro)
         return -1;
     }
 
-    if (quadro_dono_processo[quadro] != -1)
+    if (quadro_dono_processo[quadro - QUADRO_INICIO_LIVRE] != -1)
     {
         for (posicao=0; posicao<quadro_fila_fifo_quantidade; posicao++)
         {
@@ -178,9 +166,9 @@ int quadro_libera(int quadro)
 
     quadros_desmarca(quadro);
 
-    quadro_dono_processo[quadro] = -1;
-    quadro_indice_pte[quadro] = -1;
-    quadro_idade_lru[quadro] = 0;
+    quadro_dono_processo[quadro - QUADRO_INICIO_LIVRE] = -1;
+    quadro_indice_pte[quadro - QUADRO_INICIO_LIVRE] = -1;
+    quadro_idade_lru[quadro - QUADRO_INICIO_LIVRE] = 0;
 
     if (quadro < quadros_cursor)
     {
@@ -192,55 +180,69 @@ int quadro_libera(int quadro)
 
 int quadro_registra_pagina(int quadro, int processo, int pte)
 {
-    if (quadro   < 0 || quadro   >= QUADROS_COM_METADADOS || 
+    int indice;
+
+    if (quadro   < QUADRO_INICIO_LIVRE || quadro >= QUADRO_INICIO_PILHAS ||
         processo < 0 || processo >= MAX_PROCESSOS || 
         pte      < 0 || pte      >= 256           || !quadros_ocupado(quadro))
     {
         return -1;
     }
 
-    if (quadro_dono_processo[quadro] != -1 || quadro_fila_fifo_quantidade >= MAX_QUADROS_PAGINAVEIS)
+    indice = quadro - QUADRO_INICIO_LIVRE;
+
+    if (quadro_dono_processo[indice] != -1 || quadro_fila_fifo_quantidade >= MAX_QUADROS_PAGINAVEIS)
     {
         return -1;
     }
     quadro_fila_fifo[quadro_fila_fifo_quantidade] = quadro;
     quadro_fila_fifo_quantidade++;
 
-    quadro_dono_processo[quadro] = processo;
-    quadro_indice_pte[quadro] = pte;
-    quadro_idade_lru[quadro] = 0;
+    quadro_dono_processo[indice] = processo;
+    quadro_indice_pte[indice] = pte;
+    quadro_idade_lru[indice] = 0;
     return 0;
 }
 
 int quadro_processo(int quadro)
 {
-    if (quadro < 0 || quadro >= QUADROS_COM_METADADOS)
+    if (quadro < QUADRO_INICIO_LIVRE || quadro >= QUADRO_INICIO_PILHAS)
     {
         return -1;
     }
 
-    return quadro_dono_processo[quadro];
+    return quadro_dono_processo[quadro - QUADRO_INICIO_LIVRE];
 }
 
 int quadro_pte(int quadro)
 {
-    if (quadro < 0 || quadro >= QUADROS_COM_METADADOS)
+    if (quadro < QUADRO_INICIO_LIVRE || quadro >= QUADRO_INICIO_PILHAS)
     {
         return -1;
     }
 
-    return quadro_indice_pte[quadro];
+    return quadro_indice_pte[quadro - QUADRO_INICIO_LIVRE];
 }
 
 /* Escolhe o quadro registrado a há mais tempo. */
 int quadro_escolhe_fifo(void)
 {
-    if (quadro_fila_fifo_quantidade == 0)
+    int quadro;
+
+    /* A página 128 contém dados e pilha. O Mancha não preserva o endereço
+     * virtual do operando que causou uma falta de dados, então o handler não
+     * consegue restaurá-la com segurança. Mantemos essa página residente e
+     * substituímos apenas páginas de código. */
+    for (int i=0; i<quadro_fila_fifo_quantidade; i++)
     {
-        return -1;
+        quadro = quadro_fila_fifo[i];
+        if (quadro_pte(quadro) != 128)
+        {
+            return quadro;
+        }
     }
 
-    return quadro_fila_fifo[0];
+    return -1;
 }
 
 /* */
@@ -275,11 +277,13 @@ void quadros_atualiza_lru(void)
             continue;
         }
 
-        quadro_idade_lru[quadro] = quadro_idade_lru[quadro] >> 1;
+        quadro_idade_lru[quadro - QUADRO_INICIO_LIVRE] =
+            quadro_idade_lru[quadro - QUADRO_INICIO_LIVRE] >> 1;
 
         if ((entrada & 8192) != 0)
         {
-            quadro_idade_lru[quadro] = quadro_idade_lru[quadro] | 16384;
+            quadro_idade_lru[quadro - QUADRO_INICIO_LIVRE] =
+                quadro_idade_lru[quadro - QUADRO_INICIO_LIVRE] | 16384;
             entradas[pagina] = entrada & ~8192;
         }
     }
@@ -289,20 +293,22 @@ void quadros_atualiza_lru(void)
 int quadro_escolhe_lru(void)
 {
     int quadro;
-    int escolhido;
+    int escolhido = -1;
 
-    if (quadro_fila_fifo_quantidade == 0)
-    {
-        return -1;
-    }
-
-    escolhido = quadro_fila_fifo[0];
-
-    for (int i=1; i<quadro_fila_fifo_quantidade; i++)
+    for (int i=0; i<quadro_fila_fifo_quantidade; i++)
     {
         quadro = quadro_fila_fifo[i];
 
-        if (quadro_idade_lru[quadro] < quadro_idade_lru[escolhido])
+        /* Dados/pilha ficam residentes pela mesma limitação do handler de
+         * falta descrita em quadro_escolhe_fifo(). */
+        if (quadro_pte(quadro) == 128)
+        {
+            continue;
+        }
+
+        if (escolhido == -1 ||
+            quadro_idade_lru[quadro - QUADRO_INICIO_LIVRE] <
+            quadro_idade_lru[escolhido - QUADRO_INICIO_LIVRE])
         {
             escolhido = quadro;
         }

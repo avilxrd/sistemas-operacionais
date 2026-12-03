@@ -2,9 +2,11 @@
 #include "quadros.h"
 #include "programa.h"
 #include "processo.h"
+ 
+#define PRIMEIRO_QUADRO_LIVRE 96
 
 int pid_init;
-
+ 
 int kernel_pid_init(void)
 {
     return pid_init;
@@ -27,7 +29,7 @@ int kernel_inicio(void)
         tabela_processos[i].estado = LIVRE;
     }
 
-    quadros_inicializa(64);
+    quadros_inicializa(PRIMEIRO_QUADRO_LIVRE);
 
     inicializa_metricas();
 

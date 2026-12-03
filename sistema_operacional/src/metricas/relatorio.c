@@ -54,6 +54,8 @@ void imprime_metricas(void)
     tempo_imprime(&tempo_total);
     metricas_texto(" | ocioso: ");
     tempo_imprime(&tempo_ocioso);
+    metricas_texto("\nSubstituicoes de paginas: ");
+    console_inteiro(consulta_substituicoes());
 
     metricas_texto("\nInterrupcoes [tipo:quantidade]:");
     for (int i=0; i<16; i++)
