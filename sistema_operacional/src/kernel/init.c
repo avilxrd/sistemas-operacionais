@@ -16,10 +16,10 @@ int kernel_pid_init(void)
  * ou -1 se nao puder iniciar. */
 int kernel_inicio(void)
 {
-    processo_atual = -1;
-    proximo_pid    =  1;
-    quant_prontos = 0;
-    quantum_restante = 0;
+    processo_atual   = -1;
+    proximo_pid      =  1;
+    quant_prontos    =  0;
+    quantum_restante =  0;
 
     int index_init;
 
@@ -43,7 +43,7 @@ int kernel_inicio(void)
 
     pid_init = tabela_processos[index_init].pid;
 
-    if (cria_processo_programa(TESTE_B) == -1)
+    if (cria_processo_programa(TESTE_A) == -1)
     {
         return -1;
     }

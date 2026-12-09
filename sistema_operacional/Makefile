@@ -8,8 +8,9 @@ MOB2BIN   = $(MANCHA)/simulador_completo/bin/mob2bin
 BIOS      = $(MANCHA)/bios_mancha/src/bios.asm
 TAM_SETOR = 512
 
-# O disco de usuário é um catálogo simples: setor 0 = teste_a, setor 1 = teste_b.
-PROGRAMAS_USUARIO = build/teste_a.bin build/teste_b.bin
+ 
+# O disco de usuário é um catálogo simples: setor 0 = programa_1, setor 1 = programa_2. (...)
+PROGRAMAS_USUARIO = build/teste_a.bin
 
 .DELETE_ON_ERROR:
 
@@ -18,7 +19,7 @@ PROGRAMAS_USUARIO = build/teste_a.bin build/teste_b.bin
 test:
 	python3 testes/testa.py --mancha $(MANCHA)
 
-all: build/meu_so.mob build/disco.img
+all: build/os.mob build/disco.img
 
 build:
 	mkdir -p build
@@ -29,10 +30,10 @@ build/%.asm: programas/usuario/%.c | build
 build/%.mob: build/%.asm programas/usuario/escreve_caractere.asm
 	$(MONTADOR) $^ -o $@
 
-TAM_SETOR_TESTE_B = 2560
+# TAM_SETOR_TESTE_B = 2560
 
-build/teste_b.bin: build/teste_b.mob
-	$(MOB2BIN) $< $(TAM_SETOR_TESTE_B) $@
+# build/teste_b.bin: build/teste_b.mob
+# 	$(MOB2BIN) $< $(TAM_SETOR_TESTE_B) $@
 
 build/%.bin: build/%.mob
 	$(MOB2BIN) $< $(TAM_SETOR) $@
@@ -56,8 +57,6 @@ build/kernel.asm: src/sistema.c \
     src/metricas/relatorio.c    \
     src/memoria/quadros.c       \
     src/memoria/swap.c 	        \
-    programas/init.c   	        \
-    include/init.h	   	        \
     include/syscall.h  	        \
     include/processo.h 	        \
     include/escalonador.h       \
@@ -71,11 +70,11 @@ build/kernel.asm: src/sistema.c \
     $(MCC) | build
 	$(MCC) -I include src/sistema.c -o $@
 
-build/meu_so.mob: build/kernel.asm \
+build/os.mob: build/kernel.asm \
     src/arch/mancha/ponte.asm      \
     $(BIOS)                        \
     $(MONTADOR)
 	$(MONTADOR) $(BIOS) src/arch/mancha/ponte.asm build/kernel.asm -o $@
 
 run: all
-	$(SIMULADOR) build/meu_so.mob -D build/disco.img
+	$(SIMULADOR) build/os.mob -D build/disco.img

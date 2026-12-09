@@ -1,6 +1,5 @@
 #include "escalonador.h"
 
-/* Round-Robin */
 int fila_prontos[MAX_PROCESSOS]; // Guarda o index, nao o PID
 int quantum_restante;
 int quant_prontos;
@@ -104,12 +103,12 @@ void so_escalona(void)
 
 int adiciona_fila(int index)
 {
-    if (index < 0 || index >= MAX_PROCESSOS)
+    if (index<0 || index >= MAX_PROCESSOS)
     {
         return -1;
     }
 
-    for (int i = 0; i < quant_prontos; i++)
+    for (int i=0; i<quant_prontos; i++)
     {
         if (fila_prontos[i] == index)
         {

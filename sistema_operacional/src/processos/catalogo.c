@@ -4,11 +4,12 @@
 
 struct Programa catalogo_programas[QUANTIDADE_PROGRAMAS] = 
 {
+/*  {id, face, trilha, setor_inicial, paginas_codigo} */ 
     { TESTE_A, 0, 0, 0, 1 },
-    { TESTE_B, 0, 0, 1, 5 }
+    { TESTE_B, 0, 0, 1, 1 }
 };
 
-/* Procura um programa pelo ID e copia seus metadados para o chamador. 
+/* Procura um programa pelo ID e copia seus metadados para o chamador.  
  * Retorna 0 quando encontra e -1 quando o ID não está no catálogo. */
 int programa_busca(int id, struct Programa *resultado)
 {

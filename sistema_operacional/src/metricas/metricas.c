@@ -19,7 +19,7 @@ void tempo_zera(struct Tempo *tempo)
     tempo->blocos   = 0;
     tempo->unidades = 0;
 }
-
+ 
 void tempo_soma(struct Tempo *tempo, int incremento)
 {
     tempo->blocos   += incremento / 10000;

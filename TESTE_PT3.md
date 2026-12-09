@@ -7,7 +7,6 @@
 
 - Com quatro quadros disponíveis, os dois algoritmos executaram os dois processos até o fim.
 - Com três quadros, a inicialização falhou antes de os processos concluírem.
-- O teste legado `make test` não é compatível com o T3 atual.
 
 ## Resultados FIFO e LRU
 

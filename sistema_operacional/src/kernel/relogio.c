@@ -21,7 +21,7 @@ void trata_pendencias(void)
         }
     }
 }
-
+ 
 /* Trata o quantum e as operacoes pendentes antes de escolher o proximo. */
 int trata_relogio(int *quadro)
 {

@@ -5,7 +5,7 @@
 .equ SO_MATA_PROC   = 3
 .equ SO_ESPERA_PROC = 4
 .equ SO_LE          = 5
-
+ 
 ; Entrada chamada pela BIOS, com interrupcoes externas desabilitadas.
 _kernel_inicio:
         ld      r0, entrada_syscall

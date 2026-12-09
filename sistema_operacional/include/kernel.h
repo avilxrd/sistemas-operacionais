@@ -8,4 +8,4 @@ int trata_syscall(int *quadro);
 int trata_relogio(int *quadro);
 int trata_excecao(int *quadro, int numero);
 
-#endif
+#endif 

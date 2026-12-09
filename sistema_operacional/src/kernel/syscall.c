@@ -20,7 +20,7 @@ int trata_syscall(int *quadro)
 
     /* Guarda a entrada antes do escalonamento. */
     chamador = processo_atual;
-
+ 
     chamada   = quadro[0]; // r0 salvo: numero do servico. 
     argumento = quadro[1]; // r1 salvo: primeiro argumento. 
 

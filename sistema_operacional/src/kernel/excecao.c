@@ -19,7 +19,7 @@ int le_palavra_codigo(int index, int endereco, int *palavra)
     {
         return -1;
     }
-
+ 
     tabela = (int *) tabela_processos[index].tabela_paginas;
     entrada = tabela[pagina];
     if (((entrada >> 14) & 3) == 0)

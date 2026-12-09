@@ -19,7 +19,7 @@ void tempo_imprime(struct Tempo *tempo)
         console_inteiro(tempo->unidades);
         return;
     }
-
+ 
     console_inteiro(tempo->blocos);
 
     if (tempo->unidades < 1000)

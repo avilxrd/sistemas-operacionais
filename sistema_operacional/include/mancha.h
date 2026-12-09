@@ -8,7 +8,7 @@ void console_escreve(int caractere);
 void console_inteiro(int valor);
 int  console_disponivel(void);
 int  console_le(void);
-
+ 
 // Relógio: 
 void relogio_inicia(int periodo);
 int  relogio_contador(void);

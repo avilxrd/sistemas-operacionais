@@ -5,7 +5,7 @@
 #define ESC_RR         0
 #define ESC_PRIORIDADE 1
 #define ESC_SIMPLES    2
-
+ 
 /* Remove um processo da fila de prontos.
  * Procura pelo index na fila. Desloca os elementos apos remocao.
  * Decrementa a quantidade de elementos da fila. */

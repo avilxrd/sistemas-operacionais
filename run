@@ -1,0 +1,1 @@
+make -C /home/avila/Documentos/so/sistemas-operacionais/sistema_operacional run MANCHA=/home/avila/Documentos/so/mancha

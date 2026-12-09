@@ -18,7 +18,7 @@ void swap_inicializa_processo(int index)
 
     swap_dados_validos[index] = 0;
 }
-
+ 
 /* Grava a página modificada e só a marca válida se a BIOS confirmar. */
 int swap_salva_dados(int index, int quadro)
 {

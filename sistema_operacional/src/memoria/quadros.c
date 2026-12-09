@@ -18,7 +18,7 @@ int quadros_cursor;
 
 int quadro_dono_processo[QUADROS_COM_METADADOS];
 int quadro_indice_pte[QUADROS_COM_METADADOS];
-
+ 
 int quadro_fila_fifo[MAX_QUADROS_PAGINAVEIS];
 int quadro_fila_fifo_quantidade;
 
