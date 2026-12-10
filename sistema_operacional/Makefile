@@ -6,11 +6,15 @@ MONTADOR  = $(MANCHA)/simulador_completo/bin/montador
 SIMULADOR = $(MANCHA)/simulador_completo/bin/simulador
 MOB2BIN   = $(MANCHA)/simulador_completo/bin/mob2bin
 BIOS      = $(MANCHA)/bios_mancha/src/bios.asm
-TAM_SETOR = 512
 
+TAM_SETOR  = 512
+TAM_PAGINA = 512
  
 # O disco de usuário é um catálogo simples: setor 0 = programa_1, setor 1 = programa_2. (...)
-PROGRAMAS_USUARIO = build/teste_a.bin
+PROGRAMAS_USUARIO = build/teste_a.bin \
+                    build/teste_b.bin \
+                    build/teste_c.bin \
+                    build/teste_d.bin
 
 .DELETE_ON_ERROR:
 
@@ -30,13 +34,17 @@ build/%.asm: programas/usuario/%.c | build
 build/%.mob: build/%.asm programas/usuario/escreve_caractere.asm
 	$(MONTADOR) $^ -o $@
 
-# TAM_SETOR_TESTE_B = 2560
+build/teste_a.bin: build/teste_a.mob
+	$(MOB2BIN) $< $(TAM_PAGINA) $@
 
-# build/teste_b.bin: build/teste_b.mob
-# 	$(MOB2BIN) $< $(TAM_SETOR_TESTE_B) $@
+build/teste_b.bin: build/teste_b.mob
+	$(MOB2BIN) $< 2560 $@
 
-build/%.bin: build/%.mob
-	$(MOB2BIN) $< $(TAM_SETOR) $@
+build/teste_c.bin: build/teste_c.mob
+	$(MOB2BIN) $< $(TAM_PAGINA) $@
+
+build/teste_d.bin: build/teste_d.mob
+	$(MOB2BIN) $< $(TAM_PAGINA) $@
 
 build/disco.img: $(PROGRAMAS_USUARIO)
 	cat $^ > $@

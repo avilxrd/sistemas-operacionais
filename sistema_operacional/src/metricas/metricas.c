@@ -1,25 +1,28 @@
 #include "metricas.h"
 #include "processo.h"
 
-/* Variaveis globais. O historico nao e apagado quando uma vaga e reutilizada. */
-int total_criados;
-int total_preemps;
-int interrupcoes[16];
-struct MetricaProcesso historico[HISTORICO_MAX];
-struct Tempo tempo_total;
-struct Tempo tempo_ocioso;
-int ultimo_contador;
-int voltas_pendentes;
-int sistema_ocioso;
-int metricas_finalizadas;
-int total_substituicoes;
+/* Estado global das métricas. O histórico é separado da tabela de processos
+ * e não é apagado quando uma vaga dessa tabela é reutilizada. */
+int total_criados;                               // Registros de processos no histórico.
+int total_preemps;                               // Preempções ocorridas no sistema.
+int interrupcoes[16];                            // Contagem por tipo de interrupção.
+struct MetricaProcesso historico[HISTORICO_MAX]; // Histórico permanente dos processos.
+struct Tempo tempo_total;                        // Tempo total em instruções.
+struct Tempo tempo_ocioso;                       // Tempo em que não havia processo pronto.
+int ultimo_contador;                             // Última leitura do contador do relógio.
+int voltas_pendentes;                            // Controla voltas do contador do relógio.
+int sistema_ocioso;                              // Indica se o intervalo atual é ocioso.
+int metricas_finalizadas;                        // Evita contabilizar o relatório mais de uma vez.
+int total_substituicoes;                         // Quadros de página substituídos.
 
+/* Zera as duas partes usadas para representar um tempo. */
 void tempo_zera(struct Tempo *tempo)
 {
     tempo->blocos   = 0;
     tempo->unidades = 0;
 }
  
+/* Soma instruções ao tempo, guardando cada 10.000 unidades em blocos. */
 void tempo_soma(struct Tempo *tempo, int incremento)
 {
     tempo->blocos   += incremento / 10000;
@@ -32,12 +35,14 @@ void tempo_soma(struct Tempo *tempo, int incremento)
     }
 }
 
+/* Copia um valor de tempo para outra estrutura. */
 void tempo_copia(struct Tempo *destino, struct Tempo *origem)
 {
     destino->blocos   = origem->blocos;
     destino->unidades = origem->unidades;
 }
 
+/* Calcula fim - início e ajusta unidades quando preciso. */
 void tempo_diferenca(struct Tempo *resultado, struct Tempo *fim, struct Tempo *inicio)
 {
     resultado->blocos   = fim->blocos   - inicio->blocos;
@@ -50,12 +55,15 @@ void tempo_diferenca(struct Tempo *resultado, struct Tempo *fim, struct Tempo *i
     }
 }
 
+/* Acumula um tempo já calculado em outro. */
 void tempo_acumula(struct Tempo *destino, struct Tempo *valor)
 {
     destino->blocos += valor->blocos;
     tempo_soma(destino, valor->unidades);
 }
 
+/* Divide um tempo por uma quantidade sem converter tudo para um inteiro
+ * grande. */
 void tempo_media(struct Tempo *resultado, struct Tempo *total, int quantidade)
 {
     int resto;
@@ -70,10 +78,13 @@ void tempo_media(struct Tempo *resultado, struct Tempo *total, int quantidade)
         return;
     }
 
+    /* Divide primeiro a parte inteira dos blocos e guarda o resto
+     * para calcular as quatro casas de unidades. */
     resultado->blocos = total->blocos / quantidade;
     resto = total->blocos % quantidade;
     divisor = 1000;
 
+    /* Produz da esquerda para a direita quatro dígitos da parte fracionária. */
     for (int i=0; i<4; i++)
     {
         novo_resto = 0;
@@ -109,6 +120,9 @@ void tempo_media(struct Tempo *resultado, struct Tempo *total, int quantidade)
     }
 }
 
+/* Atualiza o tempo desde a última leitura do contador.
+ * numero=10 indica que esta atualização veio do handler do relógio;
+ * -1 indica uma leitura normal feita pelo kernel. */
 void atualiza_tempo(int numero)
 {
     int contador;
@@ -122,12 +136,15 @@ void atualiza_tempo(int numero)
     contador = relogio_contador();
     intervalo = contador - ultimo_contador;
 
+    /* O contador dá a volta ao chegar ao período configurado. */
     if (intervalo < 0)
     {
         intervalo += PERIODO_RELOGIO;
         voltas_pendentes++;
     }
 
+    /* Se houve interrupção do relógio sem uma volta já detectada,
+     * contabiliza também o período completo que acabou de passar. */
     if (numero == 10)
     {
         if (voltas_pendentes != 0)
@@ -148,6 +165,7 @@ void atualiza_tempo(int numero)
     }
 }
 
+/* Zera os acumuladores, inicia o relógio e guarda sua leitura inicial. */
 void inicializa_metricas(void)
 {
     total_criados = 0;
@@ -176,11 +194,14 @@ void registra_substituicao(void)
 }
 
 /* Retorna o total de substituições desde o início da execução. */
+/* Devolve o total de substituições desde o início da execução. */
 int consulta_substituicoes(void)
 {
     return total_substituicoes;
 }
 
+/* Cria um registro permanente para um novo PID e inicializa seus contadores.
+ * Retorna o índice no histórico ou -1 quando o histórico está cheio. */
 int registra_criacao(int pid)
 {
     int registro;
@@ -207,6 +228,7 @@ int registra_criacao(int pid)
         tempo_zera(&historico[registro].tempos[i]);
     }
 
+    /* Marca o instante inicial para calcular criação e tempo no primeiro estado. */
     atualiza_tempo(-1);
     tempo_copia(&historico[registro].criacao, &tempo_total);
     tempo_copia(&historico[registro].inicio_estado, &tempo_total);
@@ -214,12 +236,14 @@ int registra_criacao(int pid)
     return registro;
 }
 
+/* Incrementa a contagem global e a contagem do processo que sofreu preempção. */
 void registra_preempcao(int registro)
 {
     total_preemps++;
     historico[registro].preemps++;
 }
 
+/* Soma ao histórico o tempo passado no estado atual até este momento. */
 void contabiliza_estado(int registro)
 {
     struct Tempo intervalo;
@@ -235,6 +259,8 @@ void contabiliza_estado(int registro)
     tempo_copia(&historico[registro].inicio_estado, &tempo_total);
 }
 
+/* Registra uma transição de estado e atualiza os tempos associados.
+ * Também calcula retorno e tempo de resposta quando esses eventos ocorrem. */
 void registra_estado(int registro, int novo_estado)
 {
     struct Tempo intervalo;
@@ -249,17 +275,20 @@ void registra_estado(int registro, int novo_estado)
     atualiza_tempo(-1);
     contabiliza_estado(registro);
 
+    /* A entrada no estado PRONTO marca a criação efetiva do processo. */
     if (anterior == LIVRE && novo_estado == PRONTO)
     {
         tempo_copia(&historico[registro].criacao, &tempo_total);
     }
 
+    /* Ao acordar, começa a medir quanto o processo espera para voltar à CPU. */
     if (anterior == BLOQUEADO && novo_estado == PRONTO)
     {
         tempo_copia(&historico[registro].inicio_resposta, &tempo_total);
         historico[registro].aguardando_resposta = 1;
     }
 
+    /* Ao ser escalonado depois de acordar, fecha uma amostra de resposta. */
     if (novo_estado == EXECUTANDO && historico[registro].aguardando_resposta)
     {
         tempo_diferenca(&intervalo, &tempo_total, &historico[registro].inicio_resposta);
@@ -268,6 +297,7 @@ void registra_estado(int registro, int novo_estado)
         historico[registro].aguardando_resposta = 0;
     }
 
+    /* Ao terminar, calcula o tempo de retorno desde a criação. */
     if (novo_estado == LIVRE)
     {
         tempo_diferenca(&historico[registro].retorno, &tempo_total, &historico[registro].criacao);
@@ -280,6 +310,7 @@ void registra_estado(int registro, int novo_estado)
     historico[registro].estado = novo_estado;
 }
 
+/* Atualiza o tempo e incrementa o contador do tipo de interrupção recebido. */
 void registra_interrupcao(int numero)
 {
     atualiza_tempo(numero);
@@ -289,12 +320,15 @@ void registra_interrupcao(int numero)
     }
 }
 
+/* Atualiza o tempo até agora e define se os próximos intervalos contam
+ * como tempo ocioso. */
 void registra_ociosidade(int ocioso)
 {
     atualiza_tempo(-1);
     sistema_ocioso = ocioso;
 }
 
+/* Fecha as medições uma única vez, contabilizando o estado final de cada PID. */
 void finaliza_metricas(void)
 {
     if (metricas_finalizadas)
@@ -310,7 +344,7 @@ void finaliza_metricas(void)
     }
 }
 
-/* Soma uma falta atendida ao histórico do processo, se o registro for válido. */
+/* Soma uma falta de página atendida ao processo, se o registro for válido. */
 void registra_falta_pagina(int registro)
 {
     if (registro < 0 || registro >= total_criados)

@@ -2,6 +2,7 @@
 #include "mancha.h"
 #include "relatorio.h"
 
+/* Envia uma string, caractere por caractere, ao console da BIOS. */
 void console_texto(char *texto)
 {
     while (*texto != 0)
@@ -11,6 +12,8 @@ void console_texto(char *texto)
     }
 }
 
+/* Imprime um tempo no formato blocos + unidades.
+ * A parte das unidades é completada com zeros quando há blocos. */
 void tempo_imprime(struct Tempo *tempo)
 {
     
@@ -40,10 +43,12 @@ void tempo_imprime(struct Tempo *tempo)
     console_inteiro(tempo->unidades);
 }
 
+/* Fecha as métricas e imprime o resumo da execução no console. */
 void imprime_metricas(void)
 {
     struct Tempo media;
 
+    /* Atualiza os intervalos finais antes de mostrar os valores. */
     finaliza_metricas();
     console_texto("\n\n========== Metricas do SO ==========\n");
     // console_texto("Resumo da execucao\n");
@@ -60,6 +65,9 @@ void imprime_metricas(void)
 
     console_texto("\n\nInterrupcoes (tipo: quantidade)\n");
     int imprimiu_interrupcao = 0;
+
+    /* No estado atual, imprime apenas a interrupção 5 (falta de página).
+     * Para listar todos os tipos, a condição poderia aceitar qualquer i. */
     for (int i=0; i<16; i++)
     {
         if(i == 5)
@@ -79,6 +87,8 @@ void imprime_metricas(void)
         }
     }
 
+    /* Imprime PID e faltas para cada registro histórico. As demais linhas
+     * abaixo estão comentadas, embora os valores sejam coletados. */
     // console_texto("\n\nProcessos (tempos em instrucoes)\n");
     // console_texto("Estados: P=pronto, E=executando, B=bloqueado\n");
     for (int i=0; i<total_criados; i++)

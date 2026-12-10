@@ -68,18 +68,6 @@ _kernel_inicio:
 falha_inicio:
         halt
 
-; Pede a escrita ao SO e recebe o resultado em r0.
-_f_so_escreve:
-        push    bp
-        ld      bp, sp
-
-        ld      r1, (bp+4)
-        ld      r0, SO_ESCREVE
-        trap    7
-
-        ld      sp, bp
-        pop     bp
-        ret
 
 ; Captura SP antes de empilhar o argumento para trata_syscall(quadro).
 entrada_syscall:
@@ -119,6 +107,20 @@ entra_ocioso:
 
 laco_ocioso:
         jmp     laco_ocioso
+
+
+; Pede a escrita ao SO e recebe o resultado em r0.
+_f_so_escreve:
+        push    bp
+        ld      bp, sp
+
+        ld      r1, (bp+4)
+        ld      r0, SO_ESCREVE
+        trap    7
+
+        ld      sp, bp
+        pop     bp
+        ret
 
 
 ; Adapta argumento C a bios_putc(r0).

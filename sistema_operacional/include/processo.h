@@ -60,7 +60,7 @@ struct Processo
 /* Prepara contexto e pilha e marca PRONTO. Recebe o endereco inicial.
  * Retorna o index na tabela ou -1 se nao houver vaga. Nao entrega a CPU.
  * Rejeita endereco zero; os demais devem apontar para uma funcao de usuario. */
-int cria_processo(int endereco_inicio);
+// int cria_processo(int endereco_inicio);
 
 /* Libera quadros e limpa as entradas paginadas do processo. */
 void libera_recursos_paginados(int index);

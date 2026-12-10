@@ -3,6 +3,9 @@
 
 #define TESTE_A 1
 #define TESTE_B 2
+#define TESTE_C 3
+#define TESTE_D 4
+
 
 struct Programa
 {

@@ -253,9 +253,7 @@ int trata_excecao(int *quadro, int numero)
             }
         }
 
-        if (pagina < tabela_processos[processo_atual].paginas_codigo &&
-            pagina < MAX_PAGINAS_CODIGO &&
-            entrada_codigo == 0)
+        if (pagina < tabela_processos[processo_atual].paginas_codigo && pagina < MAX_PAGINAS_CODIGO && entrada_codigo == 0)
         {
             resultado = carrega_pagina_codigo(processo_atual, pagina);
             if (resultado == 0)

@@ -1,6 +1,4 @@
-/* Gerenciamento de processos. 
- * Chamadas feitas pelo kernel em modo supervisor.
- * Os handlers atuais mantem interrupcoes externas desabilitadas durante as alteracoes. */
+/* Gerenciamento de processos. */
 #include "programa.h"
 #include "processo.h"
 #include "escalonador.h"
@@ -10,61 +8,73 @@
 #include "swap.h"
 #include "relatorio.h"
 
-/* Variaveis globais */
+// Tabela de processos do SO. Cada posição guarda os dados de um processo ativo ou uma vaga livre.
 struct Processo tabela_processos[MAX_PROCESSOS];
-int processo_atual; // Indice na tabela. -1 significa nenhuma execucao de usuario.
-int proximo_pid;    // Sequencia de PIDs.
 
-int pilhas[MAX_PROCESSOS][TAMANHO_PILHA]; // Cada entrada da tabela possui uma pilha exclusiva.
+// Índice do processo que está usando a CPU. Se nenhum estiver, o índice é -1.
+int processo_atual;
 
+// Identificador de processo. Valor incremental. Não está relacionado ao índice na tabela.
+int proximo_pid;
+
+// Atualiza o estado do processo e registra a transição nas métricas.
 void muda_estado(int index, int novo_estado)
 {
     registra_estado(tabela_processos[index].registro_metricas, novo_estado);
+    // Atualiza o estado do processo.
     tabela_processos[index].estado = novo_estado;
 }
 
+// Insere um processo na fila de prontos e atualiza o seu estado.
 void torna_pronto(int index)
 {
+    // Processo já está na fila ou erro.
     if (adiciona_fila(index) != 1)
     {
         return;
     }
-
+    // Marca o processo como pronto.
     muda_estado(index, PRONTO);
 }
 
-/* Prepara os metadados antes de alocar os quadros do processo. */
+// Prepara os metadados de memória para uma vaga de processo reutilizada.
 void inicializa_recursos_paginados(int index)
 {
+    // Invalida o conteúdo do swap (lixo). 
     swap_inicializa_processo(index);
     
+    // Indica que não há recursos alocados ainda.
     tabela_processos[index].programa_id    = -1;
     tabela_processos[index].paginas_codigo =  0;
     tabela_processos[index].tabela_paginas =  0;
     tabela_processos[index].quadro_tabela  = -1;
-    tabela_processos[index].quadro_dados = -1;
+    tabela_processos[index].quadro_dados   = -1;
 }
 
-/* Zera uma página física para que o processo não receba dados antigos. */
+// Zera os 512 bytes de um quadro da memória.
 void zera_quadro_fisico(int quadro)
 {
     int *memoria;
+
+    // Converte o número do quadro no endereço físico inicial.
     memoria = (int*) (quadro * 512);
 
+    // Zera todas as palavras de 16 bits.
     for (int j=0; j<256; j++)
     {
         memoria[j] = 0;
     }
 }
 
-/* Aloca e carrega todas as páginas de código e a página fixa de dados/pilha.
- * Retorna 0 se todas forem preparadas ou -1 se faltar algum quadro. */
+/* Reserva e prepara a tabela de páginas e a página de dados/pilha. 
+ * As páginas de código são carregadas sob demanda. */
 int prepara_memoria_paginada(int index, struct Programa *programa)
 {
     int quadro;
     int pagina;
     int *entradas;
 
+    // Reserva um quadro para armazenar as entradas da tabela de páginas do processo.
     quadro = quadro_aloca();
 
     if (quadro == -1)
@@ -73,40 +83,46 @@ int prepara_memoria_paginada(int index, struct Programa *programa)
         return -1;
     }
 
-    tabela_processos[index].quadro_tabela = quadro;
+    // Guarda o número do quadro e seu endereço físico.
+    // Tabela = 512 bytes = 1 quadro.
+    tabela_processos[index].quadro_tabela  = quadro;
     tabela_processos[index].tabela_paginas = quadro * 512;
-    entradas = (int *) tabela_processos[index].tabela_paginas;
+    entradas                               = (int *) tabela_processos[index].tabela_paginas;
 
-    for (pagina = 0; pagina < 256; pagina++)
+    // Zera todas as páginas ta tabela.
+    for (pagina=0; pagina<256; pagina++)
     {
         entradas[pagina] = 0;
     }
 
+    // Quantidade de páginas válidas do programa. Obtido do catálogo.
     tabela_processos[index].paginas_codigo = programa->paginas_codigo;
 
+    // Reserva um quadro para a página virtual de dados.
     quadro = quadro_aloca();
-
     if (quadro == -1)
     {
         console_texto("\nERRO: metadados invalidos na vitima de pagina\n");
         return -1;
     }
-
     tabela_processos[index].quadro_dados = quadro;
+    
+    // Zera os dados. Evita ler dados de processos antigos.
     zera_quadro_fisico(quadro);
 
+    // Quadro pertence à PTE 128. Página virtual de dados 0.
     if (quadro_registra_pagina(quadro, index, 128) != 0)
     {
         return -1;
     }
 
-    /* Dados/pilha com leitura e escrita. */
+    // Página tipo 2: leitura/escrita limpa.
     entradas[128] = 0x8000 | quadro;
 
     return 0;
 }
 
-/* Expulsa a vítima da política ativa e conta a substituição concluída. */
+// Remove uma página para liberar o quadro físico. Retorna 0 em sucesso.
 int expulsa_quadro_vitima(void)
 {
     int quadro;
@@ -117,16 +133,20 @@ int expulsa_quadro_vitima(void)
     int resultado;
     int *entradas;
 
+    // Escolha a página vítima (conforme a política).
     quadro = quadro_escolhe_vitima();
 
+    // Nenhum quadro paginável pode ser removido.
     if (quadro == -1)
     {
         return -1;
     }
 
-    index = quadro_processo(quadro);
+    /* Descobre o processo e a PTE ligados à vítima. */
+    index  = quadro_processo(quadro);
     pagina = quadro_pte(quadro);
 
+    // Metadados da vítima não apontam para processo ativo.
     if (index < 0 || index >= MAX_PROCESSOS ||
         tabela_processos[index].estado == LIVRE ||
         pagina < 0 || pagina >= 256)
@@ -134,16 +154,22 @@ int expulsa_quadro_vitima(void)
         return -1;
     }
 
+    // Acessa a tabela de páginas do processo dono do quadro.
     entradas = (int *) tabela_processos[index].tabela_paginas;
-    entrada = entradas[pagina];
+    entrada  = entradas[pagina];
+    
+    // Tipo da PTE. Bits 15 e 14.
     tipo = ((entrada >> 13) & 7) >> 1;
 
+    // Tipo 0: ausente. Quadro diferente: inconsistência entre PTE e metadados.
     if (tipo == 0 || (entrada & 8191) != quadro)
     {
         console_texto("\nERRO: tabela de paginas inconsistente\n");
         return -1;
     }
 
+    // Tipo 3: página modificada.
+    // Apenas a página de dados tem área de swap.
     if (tipo == 3)
     {
         if (pagina != 128)
@@ -152,6 +178,7 @@ int expulsa_quadro_vitima(void)
             return -1;
         }
 
+        // Salva dados antes de liberar.
         resultado = swap_salva_dados(index, quadro);
         if (resultado != 0)
         {
@@ -160,28 +187,34 @@ int expulsa_quadro_vitima(void)
         }
     }
 
+    // Marca a página como ausente.
     entradas[pagina] = 0;
 
+    // Se for dados, registra que não há mais quadro de dados.
     if (pagina == 128)
     {
         tabela_processos[index].quadro_dados = -1;
     }
 
+    // Devolve o quadro.
     if (quadro_libera(quadro) != 0)
     {
         console_texto("\nERRO: nao foi possivel liberar quadro vitima\n");
         return -1;
     }
 
+    // Registra a substituição.
     registra_substituicao();
     return 0;
 }
 
-/* Aloca um quadro; se necessário, abre espaço usando a política configurada. */
+/* Aloca um quadro para carregar página.
+ * Se não há quadro livre, expulsa uma página e tenta novamente. */
 int aloca_quadro_paginado(void)
 {
     int quadro;
 
+    // Tenta usar quadro livre.
     quadro = quadro_aloca();
 
     if (quadro != -1)
@@ -189,27 +222,31 @@ int aloca_quadro_paginado(void)
         return quadro;
     }
 
+    // Sem quadro livre. Libera um ocupado (FIFO ou LRU).
     if (expulsa_quadro_vitima() != 0)
     {
         return -1;
     }
 
+    // Tenta alocar o quadro que foi liberado. 
     return quadro_aloca();
 }
 
-/* Carrega uma página de código ausente do disco e a mapeia como somente
- * leitura. Retorna 0 em sucesso ou -1 se a página/recursos forem inválidos. */
+/* Carrega uma página de código ausente do disco e mapeia como somente
+ * leitura. Retorna 0 em sucesso. */
 int carrega_pagina_codigo(int index, int pagina)
 {
     struct Programa programa;
     int *entradas;
     int quadro;
 
-    if (index < 0 || index >= MAX_PROCESSOS)
+    // Valida índice
+    if (index<0 || index>=MAX_PROCESSOS)
     {
         return -1;
     }
 
+    // Rejeita processos livres, páginas fora do programa e índices fora do limite.
     if (tabela_processos[index].estado == LIVRE ||
         pagina < 0 ||
         pagina >= tabela_processos[index].paginas_codigo ||
@@ -218,44 +255,50 @@ int carrega_pagina_codigo(int index, int pagina)
         return -1;
     }
 
+    // Tabela de páginas do processo.
     entradas = (int *) tabela_processos[index].tabela_paginas;
 
-    /* Uma falta numa página já mapeada não é uma falta legítima de código. */
+    // PTE deve estar ausente.
     if (entradas[pagina] != 0)
     {
         return -1;
     }
 
+    // Busca no catálogo a localização em disco.
     if (programa_busca(tabela_processos[index].programa_id, &programa) != 0)
     {
         return -1;
     }
 
+    // Reserva um quadro. Pode expulsar outra página se
     quadro = aloca_quadro_paginado();
     if (quadro == -1)
     {
         return -1;
     }
 
+    // Lê o setor correspondente à página para o quadro físico.
     if (disco_le_setor(
         programa.face,
         programa.trilha,
         programa.setor_inicial + pagina,
-        quadro * 512
-    ) != 0)
+        quadro * 512) != 0)
     {
         quadro_libera(quadro);
         return -1;
     }
 
+    // Registra nos metadados qual processo e PTE usam este quadro.
     if (quadro_registra_pagina(quadro, index, pagina) != 0)
     {
         quadro_libera(quadro);
         return -1;
     }
 
+    // Mapeia o código como tipo 1: somente leitura.
     entradas[pagina] = 0x4000 | quadro;
 
+    // Conta a falta atendida.
     registra_falta_pagina(tabela_processos[index].registro_metricas);
 
     return 0;
@@ -268,25 +311,33 @@ int carrega_pagina_dados(int index)
     int resultado_swap;
     int *entradas;
 
+    // Só restaura para posição válida e processo ativo.
     if (index < 0 || index >= MAX_PROCESSOS || 
         tabela_processos[index].estado == LIVRE)
     {
         return -1;
     }
 
+    // Tabela de páginas do processo.
     entradas = (int *) tabela_processos[index].tabela_paginas;
 
+    // Página deve estar ausente.
     if (entradas[128] != 0)
     {
         return -1;
     }
 
+    // Reserva quadro livre, pode ser necessário expulsar.
     quadro = aloca_quadro_paginado();
     if (quadro == -1)
     {
         return -1;
     }
 
+    // Tenta restaurar a página a partir do swap.
+    //  1: havia cópia e foi lida.
+    //  0: não havia cópia.
+    // -1: erro
     resultado_swap = swap_carrega_dados(index, quadro);
 
     if (resultado_swap < 0)
@@ -294,119 +345,138 @@ int carrega_pagina_dados(int index)
         quadro_libera(quadro);
         return -1;
     }
+
+    // Não havia cópia: dados não preservados. Inicializa com zeros.
     if (resultado_swap == 0)
     {
         zera_quadro_fisico(quadro);
     }
+
+    // Agora o quadro contém a PTE 128.
     if (quadro_registra_pagina(quadro, index, 128) != 0)
     {
         quadro_libera(quadro);
         return -1;
     }
 
-    /* Dados recém-criados são limpos (tipo 2). Dados restaurados do swap
-     * precisam continuar marcados como modificados para nova escrita de volta. */
+    // Restaurou cópia: mantém tipo 3 (modificada).
     if (resultado_swap == 1)
     {
         entradas[128] = 0xC000 | quadro;
     }
+    // Criada com zeros: mantém tipo 2 (leitura/escrita limpa).
     else
     {
         entradas[128] = 0x8000 | quadro;
     }
+
+    // Guarda o quadro físico usado pelos dados/pilha.
     tabela_processos[index].quadro_dados = quadro;
 
-    registra_falta_pagina(tabela_processos[index].registro_metricas);
-    
+    // Conta a falta.
+    registra_falta_pagina(tabela_processos[index].registro_metricas);    
     return 0;
 }
 
-/* Monta o contexto inicial: IP virtual zero, pilha no fim da página de
- * dados, modo usuário paginado e s4 apontando para a tabela do processo. */
+/* Prepara o estado de registradores com que o processo começarà. */
 void configura_contexto_paginado(int index)
 {
+    // Zera todos os registradores.
     for (int j=0; j<16; j++)
     {
         tabela_processos[index].contexto[j] = 0;
     }
 
-    tabela_processos[index].contexto[CTX_IP] = 0;
-    tabela_processos[index].contexto[CTX_SP] = 512;
-    tabela_processos[index].contexto[CTX_SR] = 0x4000;
+    tabela_processos[index].contexto[CTX_IP] = 0;      // Endereço virtual 0.
+    tabela_processos[index].contexto[CTX_SP] = 512;    // Pilha decrementa do topo.
+    tabela_processos[index].contexto[CTX_SR] = 0x4000; // Paginação ativada (P=1).
+
+    // Ao restaurar o contexto, s4/CTX_PT aponta para a tabela de páginas do processo.
     tabela_processos[index].contexto[CTX_PT] = tabela_processos[index].tabela_paginas;
 }
 
-/* Libera código e dados conforme os quadros gravados na tabela, limpa os
- * PTEs e devolve também o quadro que contém a tabela. */
+/* Libera os quadros associados ao processo e limpa os metadados.
+ * Também invalida o swap da vaga. */
 void libera_recursos_paginados(int index)
 {
-    int pagina;
     int entrada;
     int *entradas;
 
+    // Tabela de páginas foi alocada.
     if (tabela_processos[index].quadro_tabela >= 0)
     {
         entradas = (int *) tabela_processos[index].tabela_paginas;
 
-        for (pagina = 0;
-             pagina < tabela_processos[index].paginas_codigo;
-             pagina++)
+        // Libera páginas de código. PTE = 0: página ausente.
+        for (int pagina=0; pagina<tabela_processos[index].paginas_codigo; pagina++)
         {
             entrada = entradas[pagina];
 
             if (entrada != 0)
             {
+                // 13 bits inferiores. Número do quadro físico.
                 quadro_libera(entrada & 8191);
                 entradas[pagina] = 0;
             }
         }
 
+        // Libera dados/pilha se estiverem na memória.
         if (tabela_processos[index].quadro_dados >= 0)
         {
             quadro_libera(tabela_processos[index].quadro_dados);
             tabela_processos[index].quadro_dados = -1;
         }
 
+        // Libera o quadro que armazena a tabela de páginas.
         quadro_libera(tabela_processos[index].quadro_tabela);
     }
 
+    // Limpa os metadados da vaga.
     tabela_processos[index].programa_id    = -1;
-    tabela_processos[index].paginas_codigo = 0;
-    tabela_processos[index].tabela_paginas = 0;
+    tabela_processos[index].paginas_codigo =  0;
+    tabela_processos[index].tabela_paginas =  0;
     tabela_processos[index].quadro_tabela  = -1;
     tabela_processos[index].quadro_dados   = -1;
+    
+    // Evita dados de swap antigos.
     swap_inicializa_processo(index);
 }
 
-/* Cria um processo a partir do catálogo e só deixa pronto depois de
- * preparar código, dados, tabela de páginas e contexto. */
+/* Cria um processo paginado a partir do ID de um programa do catálogo. Retorna o índice da tabela de processos. */
 int cria_processo_programa(int programa_id)
 {
     int registro;
     struct Programa programa; 
 
+    // Busca o programa no catálogo.
     if (programa_busca(programa_id, &programa) != 0)
     {
         return -1;
     }
 
+    // Rejeita programas sem código ou muito grandes.
     if (programa.paginas_codigo <= 0 || programa.paginas_codigo > MAX_PAGINAS_CODIGO)
     {
         return -1;
     }
 
+    // Procura uma entrada livre na tabela de processos.
     for (int index=0; index<MAX_PROCESSOS; index++)
     {
+        // Entrada livre.
         if (tabela_processos[index].estado == LIVRE)
         {
+            // Limpa metadados anteriores e prepara tabela e dados/pilha.
             inicializa_recursos_paginados(index);
 
+            // Se falhar, devolve os recursos alocados.
             if (prepara_memoria_paginada(index, &programa) != 0)
             {
                 libera_recursos_paginados(index);
                 return -1;
             }
 
+            // Reserva uma entrada permanente no histórico de métricas.
             registro = registra_criacao(proximo_pid);
             if (registro == -1)
             {
@@ -414,15 +484,18 @@ int cria_processo_programa(int programa_id)
                 return -1;
             }
 
+            // Associa o registro e atribui um PID.
             tabela_processos[index].registro_metricas = registro;
             tabela_processos[index].pid               = proximo_pid;
             proximo_pid++;
 
+            // Guarda informações de execução e espera.
             tabela_processos[index].programa_id       = programa_id;
             tabela_processos[index].pid_esperado      = 0;
             tabela_processos[index].motivo_bloqueio   = BLOQ_NENHUM;
             tabela_processos[index].prioridade        = 500;
 
+            // Monta contexto inicial e adiciona o processo na fila.
             configura_contexto_paginado(index);
             torna_pronto(index);
 
@@ -433,57 +506,7 @@ int cria_processo_programa(int programa_id)
     return -1;
 }
 
-/* So fica PRONTO depois que todos os dados foram preparados. */
-int cria_processo(int endereco_inicio)
-{
-    int registro;
-
-    if (endereco_inicio == 0)
-    {
-        return -1;
-    }
-
-    for (int i=0; i<MAX_PROCESSOS; i++)
-    {
-        if (tabela_processos[i].estado == LIVRE)
-        {
-            registro = registra_criacao(proximo_pid);
-
-            if (registro == -1)
-            {
-                return -1;
-            }
-
-            tabela_processos[i].registro_metricas = registro;
-            tabela_processos[i].pid = proximo_pid;
-            proximo_pid++;
-
-            for (int j=0; j<16; j++)
-            {
-                tabela_processos[i].contexto[j] = 0;
-            }
-
-            inicializa_recursos_paginados(i);
-
-            tabela_processos[i].contexto[CTX_SP] = (int) &pilhas[i][TAMANHO_PILHA];
-            tabela_processos[i].contexto[CTX_IP] = endereco_inicio;
-
-            /* S=0 e I=0: usuario sem E/S direta. D=0 permite interrupcoes externas. */
-            tabela_processos[i].contexto[CTX_SR] = 0;
-            tabela_processos[i].pid_esperado = 0;
-            tabela_processos[i].motivo_bloqueio = BLOQ_NENHUM;
-            tabela_processos[i].prioridade = 500;
-
-            torna_pronto(i);
-            
-            return i;
-        }
-    }
- 
-    return -1;
-}
-
-/* A pilha da BIOS e reutilizada em cada interrupcao. A tabela preserva o contexto. */
+/* Copia o quadro temporário da interrupção para o contexto do processo. */
 void salva_contexto(int *quadro)
 {
     if (processo_atual == -1)
@@ -491,13 +514,15 @@ void salva_contexto(int *quadro)
         return;
     }
 
+    // Guarda os registradores para manter o contexto.
     for (int i=0; i<16; i++)
     {
         tabela_processos[processo_atual].contexto[i] = quadro[i];
     }
 }
 
-/* Prepara o quadro que rete consumira. Nao altera registradores da CPU. */
+/* Copia para o quadro temporário o contexto do processo escolhido. 
+ * O rete restaura esses registradores. */
 void restaura_contexto(int *quadro)
 {
     if (processo_atual == -1)
@@ -505,77 +530,160 @@ void restaura_contexto(int *quadro)
         return;
     }
 
+    // Prepara as palavras para restaurar.
     for (int i=0; i<16; i++)
     {
         quadro[i] = tabela_processos[processo_atual].contexto[i];
     }
 }
 
+/* Encerra o processo pelo PID. PID = 0 é o próprio processo. */
 int mata_processo(int pid)
 {
     if (pid == 0)
     {
+        // Não há processo atual.
         if (processo_atual == -1)
         {
             return -1;
         }
 
+        // Converte o 0 para o PID do chamador.
         pid = tabela_processos[processo_atual].pid;
     }
 
+    // Percorre os processos.
     for (int i=0; i<MAX_PROCESSOS; i++)
     {
         if (tabela_processos[i].estado != LIVRE &&
             tabela_processos[i].pid == pid)
         {
+            // Remove da fila se estiver pronto.
             remove_fila(i);
+
+            // Libera páginas, tabela de páginas e estado de swap.
             libera_recursos_paginados(i);
+
+            // Marca a vaga como livre e limpa dados de bloqueio.
             muda_estado(i, LIVRE);
             tabela_processos[i].pid_esperado = 0;
             tabela_processos[i].motivo_bloqueio = BLOQ_NENHUM;
             
-            /* Acorda apenas quem espera esta morte, outros permanecem bloqueados. */
+            // Acorda os processos que aguardam por este.
             for (int j=0; j<MAX_PROCESSOS; j++)
             {
                 if (tabela_processos[j].estado == BLOQUEADO              &&
                     tabela_processos[j].motivo_bloqueio == BLOQ_PROCESSO &&
                     tabela_processos[j].pid_esperado == pid)
                 {
+                    // Limpa a dependencia e prepara o retorno de so_espera_proc().
                     tabela_processos[j].pid_esperado = 0;
                     tabela_processos[j].motivo_bloqueio = BLOQ_NENHUM;
                     tabela_processos[j].contexto[0] = 0;
+
+                    // Coloca o processo acordado na fila de prontos.
                     torna_pronto(j);
                 }
             }
-            return 0;
+            return 0; // Sucesso.
         }
     }
     return -1;
 }
 
-/* Registra a dependencia de processos. O escalonador sera chamado pelo tratamento da syscall. */
+/* Bloqueia o processo atual até o processo com o PID indicado terminar. */
 int espera_processo(int pid)
 {
+    // Precisa ter um processo atual.
     if (processo_atual == -1)
     {
         return -1;
     }
 
+    // Não pode esperar por si mesmo.
     if (pid == tabela_processos[processo_atual].pid)
     {
         return -1;
     }
 
+    // Procura o processo alvo entre os ativos. 
     for (int i=0; i<MAX_PROCESSOS; i++)
     {
         if (tabela_processos[i].estado != LIVRE &&
             tabela_processos[i].pid == pid)
         {
+            // Registra quem deve terminar para acordar o caller.
             tabela_processos[processo_atual].pid_esperado = pid;
             tabela_processos[processo_atual].motivo_bloqueio = BLOQ_PROCESSO;
+
+            // Processo só continuará ao acordar.
             muda_estado(processo_atual, BLOQUEADO);
             return 0;
         }
     }
     return -1;
 }
+
+// /* Legado: cada posição da tabela de processos tinha uma pilha de 128 palavras. */
+// int pilhas[MAX_PROCESSOS][TAMANHO_PILHA]; // Cada entrada da tabela possui uma pilha exclusiva.
+
+// /* Legado: cria um processo sem paginação. Recebe o endereço da função em que o processo começa. */
+// int cria_processo(int endereco_inicio)
+// {
+//     int registro;
+
+//     if (endereco_inicio == 0)
+//     {
+//         return -1;
+//     }
+
+//     // Procura uma vaga livre na tabela de processos.
+//     for (int i=0; i<MAX_PROCESSOS; i++)
+//     {
+//         // Vaga livre.
+//         if (tabela_processos[i].estado == LIVRE)
+//         {
+//             registro = registra_criacao(proximo_pid);
+//             if (registro == -1)
+//             {
+//                 return -1;
+//             }
+
+//             // Associa o registro ao processo.
+//             tabela_processos[i].registro_metricas = registro;
+//             tabela_processos[i].pid = proximo_pid;
+//             proximo_pid++;
+
+//             // Inicializa o contexto que será restaurado pela CPU.
+//             for (int j=0; j<16; j++)
+//             {
+//                 tabela_processos[i].contexto[j] = 0;
+//             }
+
+//             // Limpa metadados.
+//             inicializa_recursos_paginados(i);
+
+//             // Usa a pilha antiga da vaga. 
+//             tabela_processos[i].contexto[CTX_SP] = (int) &pilhas[i][TAMANHO_PILHA];
+            
+//             // IP aponta para a função.
+//             tabela_processos[i].contexto[CTX_IP] = endereco_inicio;
+
+//             // Inicia em modo usuário, sem paginação e sem I/O direto.
+//             tabela_processos[i].contexto[CTX_SR] = 0;
+
+//             // Inicializa dados de espera e prioridade.
+//             tabela_processos[i].pid_esperado = 0;
+//             tabela_processos[i].motivo_bloqueio = BLOQ_NENHUM;
+//             tabela_processos[i].prioridade = 500;
+
+//             // Coloca o processo na fila de prontos.
+//             torna_pronto(i);
+            
+//             // Retorna o índice do processo.
+//             return i;
+//         }
+//     }
+ 
+//     return -1;
+// }

@@ -2,7 +2,8 @@
 #include "quadros.h"
 #include "programa.h"
 #include "processo.h"
- 
+
+/*  Primeiro quadro livre que entregamos para o processo. (64 - 103) */
 #define PRIMEIRO_QUADRO_LIVRE 96
 
 int pid_init;
@@ -43,7 +44,17 @@ int kernel_inicio(void)
 
     pid_init = tabela_processos[index_init].pid;
 
-    if (cria_processo_programa(TESTE_A) == -1)
+    if (cria_processo_programa(TESTE_B) == -1)
+    {
+        return -1;
+    }
+
+    if (cria_processo_programa(TESTE_C) == -1)
+    {
+        return -1;
+    }
+
+    if (cria_processo_programa(TESTE_D) == -1)
     {
         return -1;
     }

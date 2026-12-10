@@ -13,11 +13,11 @@ int  console_le(void);
 void relogio_inicia(int periodo);
 int  relogio_contador(void);
 
-/* Lê um setor do disco 0 para um endereço físico baixo.
+/* Lê um setor do disco 0 para um endereço físico.
  * Retorna 0 em sucesso ou valor diferente de 0 em erro. */
 int disco_le_setor(int face, int trilha, int setor, int destino);
 
-/* Escreve um setor do disco 0 a partir de um endereço físico baixo.
+/* Escreve um setor do disco 0 a partir de um endereço físico.
  * Retorna 0 em sucesso ou valor diferente de 0 em erro. */
 int disco_escreve_setor(int face, int trilha, int setor, int origem);
 
