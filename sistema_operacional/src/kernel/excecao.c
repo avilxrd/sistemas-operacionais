@@ -1,7 +1,9 @@
 #include "kernel.h"
 #include "relatorio.h"
 
-/* Lê uma palavra de código virtual por meio da tabela do processo. */
+/* Lê uma palavra de código virtual por meio da tabela do processo.
+ * Esta leitura é feita pelo kernel, então acessa diretamente o quadro físico
+ * apontado pela PTE, sem depender do contexto de paginação da CPU. */
 int le_palavra_codigo(int index, int endereco, int *palavra)
 {
     int pagina;
@@ -38,9 +40,10 @@ int le_palavra_codigo(int index, int endereco, int *palavra)
 
 /* Recria a instrução que causou uma falta de dados. Para uma falta em
  * leitura/escrita de operando, o Mancha salva o IP depois da instrução.
- * Retorna  1 se o operando pertence à página de dados 0.
- * Retorna  0 se não reconhece um acesso a dados e 
- * Retorna -1 se reconhece um acesso a outra página. */
+ * Examina as instruções anteriores ao IP salvo, decodifica o modo de
+ * endereçamento e calcula o endereço virtual usado pelo operando.
+ * Retorna 1 se reconhece um operando na página de dados 0; retorna 0 se não
+ * reconhece esse caso. A função não trata faltas em outras páginas de dados. */
 int decodifica_falta_dados(int index, int *quadro, int *ip_instrucao, int *reg_recuo, int *valor_recuo)
 {
     int ip;
@@ -60,7 +63,9 @@ int decodifica_falta_dados(int index, int *quadro, int *ip_instrucao, int *reg_r
     int pagina_dados;
 
     ip = quadro[CTX_IP];
-    /* Instruções com palavra imediata são verificadas primeiro. */
+    /* Uma instrução pode ter 2 bytes ou 4 bytes quando inclui imediato.
+     * Por isso verifica primeiro a instrução mais longa imediatamente
+     * anterior ao IP salvo. */
     for (distancia=4; distancia>=2; distancia-=2)
     {
         inicio = ip - distancia;
@@ -69,6 +74,8 @@ int decodifica_falta_dados(int index, int *quadro, int *ip_instrucao, int *reg_r
             continue;
         }
 
+        /* Extrai os campos usados para reconhecer formato, operação,
+         * modo de endereçamento e registrador da instrução. */
         formato     = (instrucao >> 14) & 3;
         operacao    = 0;
         modo        = (instrucao >> 3) & 7;
@@ -77,6 +84,8 @@ int decodifica_falta_dados(int index, int *quadro, int *ip_instrucao, int *reg_r
         chamada     = 0;
         tem_memoria = 0;
 
+        /* Determina se esta operação realmente acessa memória. Operações
+         * com registrador ou imediato não podem causar falta de dados. */
         if (formato == 0)
         {
             operacao = (instrucao >> 10) & 15;
@@ -109,6 +118,7 @@ int decodifica_falta_dados(int index, int *quadro, int *ip_instrucao, int *reg_r
             tem_memoria = (modo == 1 || modo == 2 || modo == 3 || modo == 5 || modo == 6);
         }
 
+        /* Modos imediato, absoluto e deslocamento ocupam uma palavra extra. */
         tamanho = (modo == 4 || modo == 5 || modo == 6) ? 4 : 2;
         if (tamanho != distancia || (!tem_memoria && !chamada))
         {
@@ -121,6 +131,8 @@ int decodifica_falta_dados(int index, int *quadro, int *ip_instrucao, int *reg_r
             continue;
         }
 
+        /* Uma chamada indireta empilha o endereço de retorno; nesse caso,
+         * a falta pode ter sido causada pela escrita na pilha. */
         if (chamada && !tem_memoria)
         {
             endereco     = quadro[CTX_SP];
@@ -150,6 +162,8 @@ int decodifica_falta_dados(int index, int *quadro, int *ip_instrucao, int *reg_r
 
         }
 
+        /* Cada página tem 512 bytes. A função trata apenas a página virtual
+         * de dados 0; outras páginas não são cobertas por este mecanismo. */
         pagina_dados = (endereco >> 9) & 127;
         if (pagina_dados != 0)
         {
@@ -163,11 +177,16 @@ int decodifica_falta_dados(int index, int *quadro, int *ip_instrucao, int *reg_r
     return 0;
 }
 
-/* Conta uma excecao e encerra o processo que a provocou. */
+/* Trata uma exceção ocorrida durante um processo.
+ * Faltas válidas são resolvidas e o processo retoma a instrução; exceções
+ * inválidas encerram o processo. Uma exceção no próprio kernel é fatal. */
 int trata_excecao(int *quadro, int numero)
 {
     registra_interrupcao(numero);
 
+    /* O quadro guarda o SR anterior à entrada no handler. Se S estava ligado,
+     * a exceção veio do kernel; se não há processo atual, também não há um
+     * contexto de usuário que possa ser recuperado. */
     if ((quadro[CTX_SR] & 32768) != 0 || processo_atual == -1)
     {
         console_texto("\nERRO NO KERNEL - EXCECAO ");
@@ -183,6 +202,8 @@ int trata_excecao(int *quadro, int numero)
         return -1;
     }
 
+    /* Interrupção 5 é falta de página. Primeiro distingue falta de código de
+     * falta de dados, pois o IP salvo pode já apontar para a instrução seguinte. */
     if (numero == 5)
     {
         int ip;
@@ -239,6 +260,8 @@ int trata_excecao(int *quadro, int numero)
                 resultado = carrega_pagina_dados(processo_atual);
                 if (resultado == 0)
                 {
+                    /* Recomeça a instrução que causou a falta e ajusta o
+                     * registrador associado ao modo pós-incremento, se houver. */
                     quadro[CTX_IP] = ip_instrucao;
                     if (reg_recuo >= 0)
                     {
@@ -253,6 +276,8 @@ int trata_excecao(int *quadro, int numero)
             }
         }
 
+        /* Se a PTE de código está ausente e a página pertence ao programa,
+         * carrega-a do disco e retorna para repetir a busca da instrução. */
         if (pagina < tabela_processos[processo_atual].paginas_codigo && pagina < MAX_PAGINAS_CODIGO && entrada_codigo == 0)
         {
             resultado = carrega_pagina_codigo(processo_atual, pagina);
@@ -281,6 +306,8 @@ int trata_excecao(int *quadro, int numero)
     console_inteiro(tabela_processos[processo_atual].pid);
     console_escreve('\n');
 
+    /* Falta inválida ou outra exceção: salva o estado para que o processo
+     * possa ser encerrado sem perder o contexto do próximo processo. */
     salva_contexto(quadro);
     if (tabela_processos[processo_atual].pid == kernel_pid_init())
     {

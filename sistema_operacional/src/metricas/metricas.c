@@ -2,7 +2,8 @@
 #include "processo.h"
 
 /* Estado global das métricas. O histórico é separado da tabela de processos
- * e não é apagado quando uma vaga dessa tabela é reutilizada. */
+ * e não é apagado quando uma vaga dessa tabela é reutilizada. Os tempos são
+ * medidos em instruções executadas, usando o contador do temporizador. */
 int total_criados;                               // Registros de processos no histórico.
 int total_preemps;                               // Preempções ocorridas no sistema.
 int interrupcoes[16];                            // Contagem por tipo de interrupção.
@@ -15,14 +16,16 @@ int sistema_ocioso;                              // Indica se o intervalo atual 
 int metricas_finalizadas;                        // Evita contabilizar o relatório mais de uma vez.
 int total_substituicoes;                         // Quadros de página substituídos.
 
-/* Zera as duas partes usadas para representar um tempo. */
+/* Zera as duas partes usadas para representar um tempo. Cada bloco vale
+ * 10.000 instruções; unidades guarda o resto entre 0 e 9.999. */
 void tempo_zera(struct Tempo *tempo)
 {
     tempo->blocos   = 0;
     tempo->unidades = 0;
 }
  
-/* Soma instruções ao tempo, guardando cada 10.000 unidades em blocos. */
+/* Soma instruções ao tempo, guardando cada 10.000 unidades em blocos.
+ * Dividir o incremento antes da soma evita depender de um inteiro grande. */
 void tempo_soma(struct Tempo *tempo, int incremento)
 {
     tempo->blocos   += incremento / 10000;
@@ -63,7 +66,8 @@ void tempo_acumula(struct Tempo *destino, struct Tempo *valor)
 }
 
 /* Divide um tempo por uma quantidade sem converter tudo para um inteiro
- * grande. */
+ * grande. O resultado mantém a mesma representação: blocos de 10.000 e
+ * quatro dígitos de unidades. */
 void tempo_media(struct Tempo *resultado, struct Tempo *total, int quantidade)
 {
     int resto;
@@ -120,9 +124,11 @@ void tempo_media(struct Tempo *resultado, struct Tempo *total, int quantidade)
     }
 }
 
-/* Atualiza o tempo desde a última leitura do contador.
+/* Atualiza o tempo decorrido desde a última leitura do contador.
  * numero=10 indica que esta atualização veio do handler do relógio;
- * -1 indica uma leitura normal feita pelo kernel. */
+ * -1 indica uma leitura normal feita pelo kernel. Como o contador volta a
+ * zero ao atingir PERIODO_RELOGIO, voltas_pendentes evita contar o mesmo
+ * período duas vezes quando a interrupção e uma leitura coincidem. */
 void atualiza_tempo(int numero)
 {
     int contador;
@@ -165,7 +171,8 @@ void atualiza_tempo(int numero)
     }
 }
 
-/* Zera os acumuladores, inicia o relógio e guarda sua leitura inicial. */
+/* Zera os acumuladores, inicia o relógio e guarda sua leitura inicial.
+ * A interrupção 0 é contabilizada como o início da operação. */
 void inicializa_metricas(void)
 {
     total_criados = 0;
@@ -194,14 +201,14 @@ void registra_substituicao(void)
 }
 
 /* Retorna o total de substituições desde o início da execução. */
-/* Devolve o total de substituições desde o início da execução. */
 int consulta_substituicoes(void)
 {
     return total_substituicoes;
 }
 
 /* Cria um registro permanente para um novo PID e inicializa seus contadores.
- * Retorna o índice no histórico ou -1 quando o histórico está cheio. */
+ * Retorna o índice no histórico ou -1 quando o histórico está cheio. A vaga
+ * do histórico não é liberada junto com a entrada da tabela de processos. */
 int registra_criacao(int pid)
 {
     int registro;
@@ -243,7 +250,8 @@ void registra_preempcao(int registro)
     historico[registro].preemps++;
 }
 
-/* Soma ao histórico o tempo passado no estado atual até este momento. */
+/* Soma ao histórico o tempo passado no estado atual até este momento e
+ * move o início do intervalo para o instante atual. */
 void contabiliza_estado(int registro)
 {
     struct Tempo intervalo;
@@ -260,7 +268,8 @@ void contabiliza_estado(int registro)
 }
 
 /* Registra uma transição de estado e atualiza os tempos associados.
- * Também calcula retorno e tempo de resposta quando esses eventos ocorrem. */
+ * Também calcula retorno e tempo de resposta quando esses eventos ocorrem.
+ * Estados iguais são ignorados para não fechar intervalos inexistentes. */
 void registra_estado(int registro, int novo_estado)
 {
     struct Tempo intervalo;
@@ -310,7 +319,8 @@ void registra_estado(int registro, int novo_estado)
     historico[registro].estado = novo_estado;
 }
 
-/* Atualiza o tempo e incrementa o contador do tipo de interrupção recebido. */
+/* Atualiza o tempo e incrementa o contador do tipo de interrupção recebido.
+ * O número corresponde ao vetor atendido pela CPU (0 a 15). */
 void registra_interrupcao(int numero)
 {
     atualiza_tempo(numero);
@@ -321,14 +331,15 @@ void registra_interrupcao(int numero)
 }
 
 /* Atualiza o tempo até agora e define se os próximos intervalos contam
- * como tempo ocioso. */
+ * como tempo ocioso. A mudança vale para o intervalo seguinte. */
 void registra_ociosidade(int ocioso)
 {
     atualiza_tempo(-1);
     sistema_ocioso = ocioso;
 }
 
-/* Fecha as medições uma única vez, contabilizando o estado final de cada PID. */
+/* Fecha as medições uma única vez, contabilizando o estado final de cada PID.
+ * A trava impede que chamadas repetidas ao relatório dupliquem os tempos. */
 void finaliza_metricas(void)
 {
     if (metricas_finalizadas)
@@ -344,7 +355,8 @@ void finaliza_metricas(void)
     }
 }
 
-/* Soma uma falta de página atendida ao processo, se o registro for válido. */
+/* Soma uma falta de página atendida ao processo, se o registro for válido.
+ * O índice pertence ao histórico permanente, não à tabela de processos. */
 void registra_falta_pagina(int registro)
 {
     if (registro < 0 || registro >= total_criados)

@@ -254,6 +254,7 @@ relogio_leitura_valida:
         ld      sp, bp
         pop     bp
         ret
+        
 ; Descricao: configura e zera o temporizador durante a inicializacao.
 ; Arg: periodo em bp+4. Retorno: nenhum.
 _f_relogio_inicia:
