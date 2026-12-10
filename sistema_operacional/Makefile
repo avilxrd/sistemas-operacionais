@@ -14,7 +14,9 @@ TAM_PAGINA = 512
 PROGRAMAS_USUARIO = build/teste_a.bin \
                     build/teste_b.bin \
                     build/teste_c.bin \
-                    build/teste_d.bin
+                    build/teste_d.bin \
+                    build/teste_segfault.bin \
+                    build/teste_excecao_1.bin
 
 .DELETE_ON_ERROR:
 
@@ -44,6 +46,12 @@ build/teste_c.bin: build/teste_c.mob
 	$(MOB2BIN) $< $(TAM_PAGINA) $@
 
 build/teste_d.bin: build/teste_d.mob
+	$(MOB2BIN) $< $(TAM_PAGINA) $@
+
+build/teste_segfault.bin: build/teste_segfault.mob
+	$(MOB2BIN) $< $(TAM_PAGINA) $@
+
+build/teste_excecao_1.bin: build/teste_excecao_1.mob
 	$(MOB2BIN) $< $(TAM_PAGINA) $@
 
 build/disco.img: $(PROGRAMAS_USUARIO)

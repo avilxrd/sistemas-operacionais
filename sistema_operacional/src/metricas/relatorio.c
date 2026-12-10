@@ -70,7 +70,7 @@ void imprime_metricas(void)
      * Para listar todos os tipos, a condição poderia aceitar qualquer i. */
     for (int i=0; i<16; i++)
     {
-        if(i == 5)
+        if(i == 5 || i == 1)
         {
             if (interrupcoes[i] != 0)
             {

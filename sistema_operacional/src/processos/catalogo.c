@@ -1,15 +1,17 @@
 #include "programa.h"
 
-#define QUANTIDADE_PROGRAMAS 4
+#define QUANTIDADE_PROGRAMAS 6
 
 // Define metadados para os programas a serem executados.
 struct Programa catalogo_programas[QUANTIDADE_PROGRAMAS] =
 {
-    /* id,        face, trilha, setor inicial, páginas de código */
-    { TESTE_A,      0,     0,             0,                  1 },
-    { TESTE_B,      0,     0,             1,                  5 },
-    { TESTE_C,      0,     0,             6,                  1 },
-    { TESTE_D,      0,     0,             7,                  1 }
+    /* id,            face, trilha, setor inicial, páginas de código */
+    { TESTE_A,        0,     0,             0,                  1 },
+    { TESTE_B,        0,     0,             1,                  5 },
+    { TESTE_C,        0,     0,             6,                  1 },
+    { TESTE_D,        0,     0,             7,                  1 },
+    { TESTE_SEGFAULT, 0,     0,             8,                  1 },
+    { TESTE_EXCECAO_1,0,     0,             9,                  1 }
 };
 
 /* Procura um programa pelo ID e copia seus metadados para o chamador.  

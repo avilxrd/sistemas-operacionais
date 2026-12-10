@@ -202,6 +202,16 @@ int trata_excecao(int *quadro, int numero)
         return -1;
     }
 
+    /* Violação de segmento/proteção é apresentada como falha de memória. */
+    if (numero == 1)
+    {
+        console_texto("SEG FAULT: violacao de memoria - PID ");
+        console_inteiro(tabela_processos[processo_atual].pid);
+        console_texto(" IP=");
+        console_inteiro(quadro[CTX_IP]);
+        console_escreve('\n');
+    }
+
     /* Interrupção 5 é falta de página. Primeiro distingue falta de código de
      * falta de dados, pois o IP salvo pode já apontar para a instrução seguinte. */
     if (numero == 5)
@@ -227,8 +237,7 @@ int trata_excecao(int *quadro, int numero)
         {
             pagina = ip / 512;
         }
-        entradas =
-            (int *) tabela_processos[processo_atual].tabela_paginas;
+        entradas = (int *) tabela_processos[processo_atual].tabela_paginas;
         entrada_codigo = -1;
         if (pagina >= 0 && pagina < 256)
         {
@@ -291,11 +300,11 @@ int trata_excecao(int *quadro, int numero)
             console_escreve('\n');
         }
 
-        console_texto("ERRO: FALTA DE PAGINA - PID ");
+        console_texto("SEG FAULT: acesso a pagina invalida - PID ");
         console_inteiro(tabela_processos[processo_atual].pid);
         console_texto(" IP=");
         console_inteiro(ip);
-        console_texto(" pagina=");
+        console_texto(" pagina_ip=");
         console_inteiro(pagina);
         console_escreve('\n');
     }

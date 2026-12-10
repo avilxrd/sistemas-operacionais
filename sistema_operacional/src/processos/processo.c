@@ -122,6 +122,39 @@ int prepara_memoria_paginada(int index, struct Programa *programa)
     return 0;
 }
 
+/* Mapeia uma página de dados somente para leitura no processo de teste.
+ * Ela fica reservada, mas fora da fila de substituição, para garantir que
+ * continue presente até o usuário tentar escrever nela e gerar IRQ 1. */
+int prepara_pagina_somente_leitura(int index, int pagina_virtual)
+{
+    int quadro;
+    int *entradas;
+    int pte;
+
+    if (index < 0 || index >= MAX_PROCESSOS ||
+        pagina_virtual < 0 || pagina_virtual >= 128)
+    {
+        return -1;
+    }
+
+    entradas = (int *) tabela_processos[index].tabela_paginas;
+    pte = 128 + pagina_virtual;
+    if (entradas[pte] != 0)
+    {
+        return -1;
+    }
+
+    quadro = quadro_aloca();
+    if (quadro == -1)
+    {
+        return -1;
+    }
+
+    zera_quadro_fisico(quadro);
+    entradas[pte] = 0x4000 | quadro; /* Tipo 1: leitura, sem escrita. */
+    return 0;
+}
+
 // Remove uma página para liberar o quadro físico. Retorna 0 em sucesso.
 int expulsa_quadro_vitima(void)
 {
@@ -407,8 +440,9 @@ void libera_recursos_paginados(int index)
     {
         entradas = (int *) tabela_processos[index].tabela_paginas;
 
-        // Libera páginas de código. PTE = 0: página ausente.
-        for (int pagina=0; pagina<tabela_processos[index].paginas_codigo; pagina++)
+        // Libera todos os quadros mapeados nas PTEs de código e de dados.
+        // Isso inclui a página extra somente leitura do teste de proteção.
+        for (int pagina=0; pagina<256; pagina++)
         {
             entrada = entradas[pagina];
 
@@ -420,12 +454,7 @@ void libera_recursos_paginados(int index)
             }
         }
 
-        // Libera dados/pilha se estiverem na memória.
-        if (tabela_processos[index].quadro_dados >= 0)
-        {
-            quadro_libera(tabela_processos[index].quadro_dados);
-            tabela_processos[index].quadro_dados = -1;
-        }
+        tabela_processos[index].quadro_dados = -1;
 
         // Libera o quadro que armazena a tabela de páginas.
         quadro_libera(tabela_processos[index].quadro_tabela);
@@ -471,6 +500,14 @@ int cria_processo_programa(int programa_id)
 
             // Se falhar, devolve os recursos alocados.
             if (prepara_memoria_paginada(index, &programa) != 0)
+            {
+                libera_recursos_paginados(index);
+                return -1;
+            }
+
+            /* TESTE_EXCECAO_1 escreve nesta página presente e somente leitura. */
+            if (programa_id == TESTE_EXCECAO_1 &&
+                prepara_pagina_somente_leitura(index, 1) != 0)
             {
                 libera_recursos_paginados(index);
                 return -1;

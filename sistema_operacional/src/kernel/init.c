@@ -4,7 +4,7 @@
 #include "processo.h"
 
 /*  Primeiro quadro livre que entregamos para o processo. (64 - 103) */
-#define PRIMEIRO_QUADRO_LIVRE 96
+#define PRIMEIRO_QUADRO_LIVRE 91
 
 int pid_init;
  
@@ -55,6 +55,16 @@ int kernel_inicio(void)
     }
 
     if (cria_processo_programa(TESTE_D) == -1)
+    {
+        return -1;
+    }
+
+    if (cria_processo_programa(TESTE_SEGFAULT) == -1)
+    {
+        return -1;
+    }
+
+    if (cria_processo_programa(TESTE_EXCECAO_1) == -1)
     {
         return -1;
     }

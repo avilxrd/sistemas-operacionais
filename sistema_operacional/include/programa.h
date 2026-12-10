@@ -5,6 +5,8 @@
 #define TESTE_B 2
 #define TESTE_C 3
 #define TESTE_D 4
+#define TESTE_SEGFAULT 5
+#define TESTE_EXCECAO_1 6
 
 
 struct Programa
